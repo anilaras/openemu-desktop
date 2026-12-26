@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>OEControllerMicrosoftXbox360</key>
+	<dict>
+		<key>OEWiiButtonUp</key>
+		<string>OEControllerMicrosoftXbox360DPadUp</string>
+		<key>OEWiiButtonDown</key>
+		<string>OEControllerMicrosoftXbox360DPadDown</string>
+		<key>OEWiiButtonLeft</key>
+		<string>OEControllerMicrosoftXbox360DPadLeft</string>
+		<key>OEWiiButtonRight</key>
+		<string>OEControllerMicrosoftXbox360DPadRight</string>
+		<key>OEWiiAnalogUp</key>
+		<string>OEControllerMicrosoftXbox360LeftAnalogUp</string>
+		<key>OEWiiAnalogLeft</key>
+		<string>OEControllerMicrosoftXbox360LeftAnalogLeft</string>
+		<key>OEWiiButtonC</key>
+		<string>OEControllerMicrosoftXbox360ButtonX</string>
+		<key>OEWiiButtonZ</key>
+		<string>OEControllerMicrosoftXbox360ButtonLeftTrigger</string>
+		<key>OEWiiButtonA</key>
+		<string>OEControllerMicrosoftXbox360ButtonA</string>
+		<key>OEWiiButtonB</key>
+		<string>OEControllerMicrosoftXbox360ButtonB</string>
+		<key>OEWiiButton1</key>
+		<string>OEControllerMicrosoftXbox360ButtonLeftAnalog</string>
+		<key>OEWiiButton2</key>
+		<string>OEControllerMicrosoftXbox360ButtonY</string>
+		<key>OEWiiButtonMinus</key>
+		<string>OEControllerMicrosoftXbox360ButtonBack</string>
+		<key>OEWiiButtonPlus</key>
+		<string>OEControllerMicrosoftXbox360ButtonStart</string>
+		<key>OEWiiButtonHome</key>
+		<string>OEControllerMicrosoftXbox360ButtonHome</string>
+		<key>OEWiiButtonShake</key>
+		<string>OEControllerMicrosoftXbox360ButtonRightTrigger</string>
+		<key>OEWiiButtonShakeNunchuk</key>
+		<string>OEControllerMicrosoftXbox360ButtonRightAnalog</string>
+		<key>OEWiiRightAnalogUp</key>
+		<string>OEControllerMicrosoftXbox360RightAnalogUp</string>
+		<key>OEWiiRightAnalogLeft</key>
+		<string>OEControllerMicrosoftXbox360RightAnalogLeft</string>
+		<key>OEWiiButtonX</key>
+		<string>OEControllerMicrosoftXbox360ButtonX</string>
+		<key>OEWiiButtonY</key>
+		<string>OEControllerMicrosoftXbox360ButtonY</string>
+		<key>OEWiiButtonL</key>
+		<string>OEControllerMicrosoftXbox360ButtonLeftTrigger</string>
+		<key>OEWiiButtonR</key>
+		<string>OEControllerMicrosoftXbox360ButtonRightTrigger</string>
+		<key>OEWiiButtonZL</key>
+		<string>OEControllerMicrosoftXbox360ButtonLeftShoulder</string>
+		<key>OEWiiButtonZR</key>
+		<string>OEControllerMicrosoftXbox360ButtonRightShoulder</string>
+	</dict>
+</dict>
+</plist>

@@ -1,0 +1,8 @@
+# Derleme çıktıları (hazır paketler Releases sayfasında)
+bin/
+obj/
+dist/
+.vs/
+.idea/
+*.user
+*.log

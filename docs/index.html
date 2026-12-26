@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenEmu for Windows & Linux</title>
+  <meta name="description" content="An open source, unofficial Windows and Linux version of OpenEmu, the console video game emulator for macOS.">
+  <meta property="og:title" content="OpenEmu for Windows & Linux">
+  <meta property="og:description" content="The OpenEmu library, controls and look, on Windows and Linux. Open source, unofficial port.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="favicon.ico">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="top">
+  <img class="sky" src="img/hero.jpg" alt="OpenEmu, Multiple Video Game System" width="800" height="447">
+  <div class="floor"></div>
+  <header class="wrap">
+    <a class="home" href="./" aria-label="OpenEmu for Windows & Linux"></a>
+    <div class="lang" role="group" aria-label="Language"><button data-lang="en">EN</button><button data-lang="tr">TR</button></div>
+    <nav class="main">
+      <div><a href="#overview" data-tr="Tanıtım">Overview</a><a href="#source" data-repo="">GitHub</a></div>
+      <div><a href="#features" data-repo="#readme" data-tr="Yardım">Help</a><a href="https://openemu.org" data-tr="macOS sürümü">macOS version</a></div>
+    </nav>
+  </header>
+
+  <main>
+  <section id="overview" class="overview wrap">
+    <div class="intro">
+      <span class="tag" data-tr="Windows ve Linux · Açık kaynak · Gayriresmî">Windows & Linux · Open source · Unofficial</span>
+      <h1 data-tr="Mac’in en derli toplu oyun kütüphanesi artık Windows ve Linux’ta.">The tidiest game library on the Mac now runs on Windows and Linux.</h1>
+      <p data-tr="Bu, OpenEmu’nun gönüllülerce hazırlanan, gayriresmî Windows ve Linux sürümü: aynı pencere, aynı kütüphane, aynı ahşap kontroller sayfası. Elindeki oyunları ekle, gözat, kolunu tak ve oyna. Kaynak kodunun tamamı açık.">This is an unofficial, volunteer-made version of OpenEmu for Windows and Linux: the same window, the same library, the same wooden controls page. Add the games you own, browse them, plug in a gamepad and play. All of its source code is open.</p>
+      <div class="downloads">
+        <a class="btn" data-os="win" href="#source" data-file="OpenEmu-win-x64.zip"><span data-tr="Windows için indir">Download for Windows</span><small>.zip · 72 MB</small></a>
+        <a class="btn" data-os="linux" href="#source" data-file="OpenEmu-linux-x64.tar.gz"><span data-tr="Linux için indir">Download for Linux</span><small>.tar.gz · 84 MB</small></a>
+      </div>
+      <p class="meta"><a class="version" hidden></a>
+        <span data-tr="64 bit Windows 10 ve üstü ya da 64 bit Linux. Ek kurulum gerekmez.<br>Windows: zip’i aç, <code>OpenEmu.exe</code>’yi çalıştır. Paket imzalı olmadığı için Windows uyarı gösterebilir.<br>Linux: arşivi aç, <code>sh install.sh</code> çalıştır.">64-bit Windows 10 or later, or 64-bit Linux. Nothing else to install.<br>Windows: unzip and run <code>OpenEmu.exe</code>. The build is not code-signed, so Windows may show a warning.<br>Linux: unpack and run <code>sh install.sh</code>.</span></p>
+      <div class="thumbs">
+        <button aria-pressed="true" aria-label="Library with box art" data-src="img/grid.png" style="--at:45% 20%"><img src="img/grid.png" alt=""></button>
+        <button aria-pressed="false" aria-label="A Nintendo 64 homebrew game with the controls bar" data-src="img/game.jpg" style="--at:60% 50%"><img src="img/game.jpg" alt=""></button>
+        <button aria-pressed="false" aria-label="Controls preferences" data-src="img/controls.jpg" style="--at:35% 50%"><img src="img/controls.jpg" alt=""></button>
+        <button aria-pressed="false" aria-label="Save states" data-src="img/states.png" style="--at:0 0"><img src="img/states.png" alt=""></button>
+        <button aria-pressed="false" aria-label="Library as a list" data-src="img/list.png" style="--at:30% 0"><img src="img/list.png" alt=""></button>
+      </div>
+    </div>
+    <div class="stage"><img id="shot" src="img/grid.png" alt="Library with box art"></div>
+  </section>
+  </main>
+</div>
+
+<section class="controls">
+  <div class="inner">
+    <img class="pad p1" src="img/pad-sms.png" alt=""><img class="pad p2" src="img/pad-gb.png" alt=""><img class="pad p3" src="img/pad-snes.png" alt=""><img class="pad p4" src="img/pad-md.png" alt=""><img class="pad p5" src="img/pad-gba.png" alt="">
+    <img class="prefs" src="img/controls.jpg" alt="Controls preferences showing a NES controller and its key assignments" width="754" height="525">
+    <div class="say">
+      <h2 data-tr="Kontrol sende">Player one, ready</h2>
+      <p data-tr="Klavye de olur, kol daha iyi olur">A keyboard works. A gamepad is better.</p>
+      <p data-tr="Her konsolun kendi kolu çizilmiştir: bir düğmeye tıkla, atamak istediğin tuşa bas, sıradakine kendisi geçer.">Every console has its own illustrated controller. Click a button, press the key you want, and it moves on to the next one.</p>
+      <p data-tr="USB ya da Bluetooth kolunu tak. Tanınan kollar hazır atamalarla gelir, istediğini değiştirebilirsin.">Plug in a USB or Bluetooth gamepad. Recognized pads come with their buttons already mapped, and you can change any of them.</p>
+    </div>
+  </div>
+</section>
+
+<section class="steps">
+  <div class="wrap narrow">
+    <h2 data-tr="Düzen kendiliğinden">It sorts itself out</h2>
+    <p data-tr="Sen bırak, o yerleştirsin">You drop, it files</p>
+    <p class="lead" data-tr="Oyun yedeklerini pencereye bırak. OpenEmu hangi konsola ait olduklarını bulur, adlarını ve kapaklarını getirir, hepsini tek bir kütüphanede toplar.">Drop your game backups on the window. OpenEmu works out which console they belong to, looks up their names and box art, and keeps everything in one library.</p>
+    <ol>
+      <li><div class="pic"><div class="crop" style="left:120px;top:0;width:140px;height:260px;background-position:0 -250px"></div><div class="file"></div><span class="name">MyGame.nes</span></div><p data-tr="Bir oyun yedeğini (ROM) masaüstünden sürükleyip bırak.">Drag a game backup (ROM) from your desktop and drop it.</p></li>
+      <li><div class="pic"><div class="scan"><b data-tr="Oyun Tarayıcı">Game Scanner</b><i></i><span data-tr="Oyun 1 / 1">Game 1 of 1</span></div></div><p data-tr="OpenEmu dosyayı tarar ve doğru konsola yerleştirir.">OpenEmu scans the file and places it under the right console.</p></li>
+      <li><div class="pic"><div class="crop" style="inset:26px 0 0 0;background-position:-218px 0"></div></div><p data-tr="Oyunun kapağıyla birlikte hazır. Çift tıkla ve başla.">Your game is ready, box art included. Double-click to play.</p></li>
+    </ol>
+  </div>
+</section>
+
+<section id="features" class="features">
+  <div class="wrap narrow">
+    <h2 data-tr="Neler var?">What you get</h2>
+    <p data-tr="macOS sürümünde sevdiğin şeyler, Windows ve Linux’ta.">The things people like about the macOS version, on Windows and Linux.</p>
+    <div class="cols">
+      <div>
+        <div class="item"><img src="img/feature-book.png" alt=""><div><h3 data-tr="Kütüphane">Library</h3><p data-tr="Bütün konsolların tek yerde: kapak ya da liste görünümü, puanlar, arama ve farklı konsollardan oyunları karıştırabildiğin koleksiyonlar.">All your consoles in one place: covers or list, ratings, search, and collections that mix games from different systems.</p></div></div>
+        <div class="item"><img src="img/feature-tv.png" alt=""><div><h3 data-tr="Oynanış">Gameplay</h3><p data-tr="İstediğin an kaydet, kaldığın yerden sürdür, geri sar, hızlı ileri al. CRT, LCD ve tarama çizgisi filtreleri ayarlanabilir. Bir çekirdek çökerse yalnızca oyun kapanır, uygulama açık kalır.">Save at any moment and pick up where you left off, rewind, fast-forward. CRT, LCD and scanline filters can be tuned. If a core crashes, only the game closes; the app stays open.</p></div></div>
+        <div class="item"><img src="img/feature-controls.png" alt=""><div><h3 data-tr="Kollar">Controllers</h3><p data-tr="Kollar SDL üzerinden tanınır:">Gamepads are recognized through SDL:</p><ul class="rows"><li><b>Xbox 360, Xbox One, Xbox Series</b></li><li><b>DualShock 3, DualShock 4, DualSense</b></li><li><b>Nintendo Switch Pro Controller</b></li><li><b data-tr="8BitDo ve yaygın USB/Bluetooth kollar">8BitDo and other common USB/Bluetooth pads</b></li></ul></div></div>
+      </div>
+      <div>
+        <div class="item"><img src="img/feature-chip.png" alt=""><div><h3 data-tr="Çekirdekler ve sistemler">Cores & systems</h3><p data-tr="Oyunları libretro topluluğunun açık kaynaklı çekirdekleri çalıştırır. Gerekeni ilk oyunda, sana sorarak indirir.">Games run on open source cores from the libretro community. The one you need is downloaded with your permission the first time you play.</p><ul class="rows systems"></ul><p class="more" data-tr="Şunlar da desteklenir ama kapalı gelir; “Konsollar” başlığının yanındaki Düzenle’den açılır: 3DO, Arcade, Atari 8-bit, Atari Jaguar, Commodore 64, Dreamcast, MSX, PlayStation 2, Pokémon mini, Supervision ve VMU. Wii, Nintendo 3DS, DOS ve Amiga bu sürüme özeldir, macOS’teki OpenEmu’da yoktur.">Also supported but off by default; turn them on with Edit next to “Consoles”: 3DO, Arcade, Atari 8-bit, Atari Jaguar, Commodore 64, Dreamcast, MSX, PlayStation 2, Pokémon mini, Supervision and VMU. Wii, Nintendo 3DS, DOS and Amiga are extras in this version; OpenEmu for macOS does not have them.</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="source" class="open">
+  <div class="wrap narrow">
+    <h2 data-tr="Açık kaynak">Open source</h2>
+    <p data-tr="Bu sürümün kaynak kodu GitHub’da. Oku, derle, değiştir, hata bildir ya da katkı gönder. Uygulama C# ve Avalonia ile sıfırdan yazıldı; görseller, konsol tanımları ve çeviriler açık kaynaklı OpenEmu projesinden geliyor.">The source code of this version is on GitHub. Read it, build it, change it, report a bug or send a patch. The app is written from scratch in C# with Avalonia; its artwork, console definitions and translations come from the open source OpenEmu project.</p>
+    <p class="links"><a href="#source" data-repo="" data-tr="Kaynak kodu">Source code</a><a href="#source" data-repo="/issues" data-tr="Hata bildir">Report a bug</a><a href="#source" data-repo="/releases" data-tr="Tüm sürümler">All releases</a><a href="https://github.com/OpenEmu/OpenEmu" data-tr="Özgün OpenEmu (macOS)">Original OpenEmu (macOS)</a></p>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div class="foot">
+      <img src="img/icon.png" alt="OpenEmu" width="72" height="72">
+      <nav aria-label="Footer">
+        <div><h3 data-tr="Site">Sitemap</h3><a href="#overview" data-tr="Tanıtım">Overview</a><a href="#features" data-tr="Özellikler">Features</a><a href="#source" data-repo="">GitHub</a></div>
+        <div><h3 data-tr="İndir">Download</h3><a href="#source" data-file="OpenEmu-win-x64.zip">Windows</a><a href="#source" data-file="OpenEmu-linux-x64.tar.gz">Linux</a><a href="https://openemu.org">macOS</a></div>
+      </nav>
+    </div>
+    <p class="legal" data-tr="Bu, gönüllü bir Windows ve Linux uyarlamasıdır; OpenEmu ekibiyle bağlantılı değildir ve onlar tarafından onaylanmamıştır. OpenEmu adı ve logosu OpenEmu ekibine aittir. Kol çizimlerinin sahipleri OpenEmu deposundaki <a href='https://github.com/OpenEmu/OpenEmu/blob/master/ILLUSTRATIONS.md'>ILLUSTRATIONS.md</a> dosyasında yazar. Uygulama oyun ya da BIOS dosyası içermez; yalnızca sahibi olduğun oyunları kullan. Ekran görüntülerindeki oyunlar ücretsiz homebrew yapımlarıdır.">This is a volunteer port for Windows and Linux. It is not affiliated with or endorsed by the OpenEmu Team. The OpenEmu name and logo belong to the OpenEmu Team; the controller illustrations are credited in OpenEmu’s <a href="https://github.com/OpenEmu/OpenEmu/blob/master/ILLUSTRATIONS.md">ILLUSTRATIONS.md</a>. No games or BIOS files are included; only use games you own. The games in the screenshots are free homebrew titles.</p>
+  </div>
+</footer>
+<script src="site.js"></script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>OEControllerImageKey</key>
+	<string>controller_dos</string>
+	<key>OEControllerImageMaskKey</key>
+	<string>controller_dos_mask</string>
+	<key>OEControllerKeyPositionKey</key>
+	<dict>
+		<key>OEDOSButtonUp</key>
+		<string>{126, 278}</string>
+		<key>OEDOSButtonDown</key>
+		<string>{126, 222}</string>
+		<key>OEDOSButtonLeft</key>
+		<string>{98, 250}</string>
+		<key>OEDOSButtonRight</key>
+		<string>{154, 250}</string>
+		<key>OEDOSButtonA</key>
+		<string>{411, 250}</string>
+		<key>OEDOSButtonB</key>
+		<string>{374, 213}</string>
+		<key>OEDOSButtonX</key>
+		<string>{374, 287}</string>
+		<key>OEDOSButtonY</key>
+		<string>{337, 250}</string>
+		<key>OEDOSButtonL1</key>
+		<string>{130, 350}</string>
+		<key>OEDOSButtonR1</key>
+		<string>{370, 350}</string>
+		<key>OEDOSButtonStart</key>
+		<string>{280, 210}</string>
+		<key>OEDOSButtonSelect</key>
+		<string>{220, 210}</string>
+		<key>OEDOSButtonL3</key>
+		<string>{250, 272}</string>
+	</dict>
+</dict>
+</plist>

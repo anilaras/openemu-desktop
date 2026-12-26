@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>OEWiiButtonUp</key>
+	<integer>82</integer>
+	<key>OEWiiButtonDown</key>
+	<integer>81</integer>
+	<key>OEWiiButtonLeft</key>
+	<integer>80</integer>
+	<key>OEWiiButtonRight</key>
+	<integer>79</integer>
+	<key>OEWiiAnalogUp</key>
+	<integer>26</integer>
+	<key>OEWiiAnalogDown</key>
+	<integer>22</integer>
+	<key>OEWiiAnalogLeft</key>
+	<integer>4</integer>
+	<key>OEWiiAnalogRight</key>
+	<integer>7</integer>
+	<key>OEWiiButtonC</key>
+	<integer>20</integer>
+	<key>OEWiiButtonZ</key>
+	<integer>8</integer>
+	<key>OEWiiButtonA</key>
+	<integer>13</integer>
+	<key>OEWiiButtonB</key>
+	<integer>14</integer>
+	<key>OEWiiButton1</key>
+	<integer>30</integer>
+	<key>OEWiiButton2</key>
+	<integer>31</integer>
+	<key>OEWiiButtonMinus</key>
+	<integer>45</integer>
+	<key>OEWiiButtonPlus</key>
+	<integer>46</integer>
+	<key>OEWiiButtonHome</key>
+	<integer>11</integer>
+	<key>OEWiiButtonShake</key>
+	<integer>9</integer>
+	<key>OEWiiButtonShakeNunchuk</key>
+	<integer>21</integer>
+</dict>
+</plist>

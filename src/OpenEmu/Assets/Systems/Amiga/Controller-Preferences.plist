@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>OEControllerImageKey</key>
+	<string>controller_amiga</string>
+	<key>OEControllerImageMaskKey</key>
+	<string>controller_amiga_mask</string>
+	<key>OEControllerKeyPositionKey</key>
+	<dict>
+		<key>OEAmigaButtonUp</key>
+		<string>{250, 378}</string>
+		<key>OEAmigaButtonDown</key>
+		<string>{250, 320}</string>
+		<key>OEAmigaButtonLeft</key>
+		<string>{221, 350}</string>
+		<key>OEAmigaButtonRight</key>
+		<string>{279, 350}</string>
+		<key>OEAmigaButtonFire1</key>
+		<string>{152, 153}</string>
+		<key>OEAmigaButtonFire2</key>
+		<string>{348, 153}</string>
+	</dict>
+</dict>
+</plist>

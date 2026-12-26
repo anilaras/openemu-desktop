@@ -1,0 +1,121 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Media.Imaging;
+using OpenEmu.Core;
+
+namespace OpenEmu.UI;
+
+/// <summary>
+/// Otomatik arayüz testi: OPENEMU_SCRIPT ile verilen dosyadaki komutlar sırayla çalışır (bkz. README, "Test").
+/// Değişken tanımlı değilse hiçbir şey yapmaz.
+/// </summary>
+static class Dev
+{
+    /// <summary>Otomatik test sırasında kendiliğinden açılan pencereler (kurulum asistanı, kılavuz sorusu) çıkmaz.</summary>
+    public static bool Active { get; } = Environment.GetEnvironmentVariable("OPENEMU_SCRIPT") is { Length: > 0 };
+    public static async void Run()
+    {
+        if (Environment.GetEnvironmentVariable("OPENEMU_SCRIPT") is not { Length: > 0 } file) return;
+        try { foreach (var line in await File.ReadAllLinesAsync(file)) if (line.Trim() is { Length: > 0 } l && l[0] != '#') await Step(l); }
+        catch (Exception e) { Log.Write($"TEST HATA: {e}"); Environment.Exit(3); }
+    }
+
+    static int? _pid;
+    static object? Setup => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(App.MainWin!).OfType<SetupAssistant>().FirstOrDefault();
+    static async Task Step(string line)
+    {
+        var a = line.Split(' ', 3); var w = App.MainWin!; string A(int i) => i < a.Length ? a[i] : ""; string Rest(int i) => string.Join(' ', a.Skip(i));
+        switch (a[0])
+        {
+            case "wait": await Task.Delay(int.Parse(A(1))); break;
+            case "size": w.Width = double.Parse(A(1), CultureInfo.InvariantCulture); w.Height = double.Parse(A(2), CultureInfo.InvariantCulture); break;
+            case "shot": Shot(A(1), Rest(2)); break;
+            case "tab": w.ShowTab(int.Parse(A(1))); break;
+            case "list": w.Library_.ListMode = A(1) == "1"; break;
+            case "system": w.Library_.Side.Select(Systems.Get("openemu.system." + A(1))!); break;
+            case "collection": w.Library_.Side.Select(A(1) switch { "all" => Library.AllGames, "recent" => Library.Recent, _ => Library.UserCollections.First(c => c.Name == Rest(1)) }); break;
+            case "import": Importer.Import(new[] { Rest(1) }); while (Importer.Active) await Task.Delay(50); break;
+            case "meta": // puan|tarih|kapak|ad
+                var m = Rest(1).Split('|'); var mg = Library.Games.First(g => g.Name == m[3]); mg.Rating = int.Parse(m[0]); if (m[1].Length > 0) mg.LastPlayed = DateTime.Parse(m[1], CultureInfo.InvariantCulture);
+                if (m[2].Length > 0) GameInfo.SetBox(mg, File.ReadAllBytes(m[2]), ".png"); Library.Save(mg); Library.NotifyChanged(); break;
+            case "reveal": w.Library_.Reveal(Library.Games.First(g => g.Name == Rest(1))); break;
+            case "play": await Games.Play(Library.Games.First(g => g.Name == Rest(1))); break;
+            case "prefs": if (A(1) == "close") App.Prefs?.Close(); else App.ShowPreferences(Enum.Parse<PrefTab>(A(1)), A(2).Length > 0 ? Systems.Get("openemu.system." + A(2)) : null); break;
+            case "key": Emulation.EmuThread.SetKey(int.Parse(A(1)), A(2) == "1"); break;
+            case "install": { var ci = CoreStore.Get(A(1))!; Log.Write($"TEST indiriliyor: {ci.DownloadUrl}"); await CoreStore.Install(ci); Log.Write($"TEST kurulu={ci.Installed} sürüm={ci.Version}"); break; }
+            case "homebrew": { var hb = (await Homebrew.Fetch()).SelectMany(x => x.Games).First(g => g.Name == Rest(1)); Log.Write($"TEST homebrew: {hb.FileUrl}"); await Games.Play(Homebrew.AddToLibrary(hb)); Log.Write($"TEST oyun açık={Games.Current is not null}"); break; }
+            case "press": // press <PhysicalKey> <ms>: gerçek klavye olayı yolundan geçer
+                var gv = Games.CurrentView!; var pk = Enum.Parse<Avalonia.Input.PhysicalKey>(A(1));
+                gv.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, PhysicalKey = pk, Source = gv }); await Task.Delay(int.Parse(A(2)));
+                gv.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyUpEvent, PhysicalKey = pk, Source = gv }); break;
+            case "session":
+                var s = Games.Current ?? throw new InvalidOperationException("oyun yok");
+                switch (A(1))
+                {
+                    case "save": Log.Write($"TEST kayıt: {(await s.Save(A(2)))?.Name ?? "null"}"); break;
+                    case "load": Log.Write($"TEST yükleme: {await s.Load(Library.StatesFor(s.Game).First(x => x.Name == A(2)))}"); break;
+                    case "color": Log.Write($"TEST renk {A(2)}: üst={s.ColorAt(0.5, 0.25)} alt={s.ColorAt(0.5, 0.75)}"); break; case "binds": Log.Write("TEST atamalar: " + s.BindInfo); break; case "wii": s.SetWiiRemote(uint.Parse(A(2))); break;
+                    case "pointer": { var pp = A(2).Split(' ').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray(); s.Pointer(pp[0], pp[1], pp[2] > 0, pp[3] > 0); break; }
+                    case "options": Log.Write("TEST seçenekler: " + string.Join("  ", s.Options.Where(o => o.Key.Contains(A(2))).Select(o => $"{o.Key}={o.Value}"))); break;
+                    case "shot": s.TakeScreenshot(); break; case "pause": s.SetPaused(true); break; case "resume": s.SetPaused(false); break; case "fast": s.SetFastForward(A(2) == "1"); break; case "reset": s.Reset(); break;
+                    case "png": File.WriteAllBytes(A(2), s.Png()!); break; case "close": await s.Close(true); break;
+                    case "option": var kv = A(2).Split('='); s.SetOption(kv[0], kv[1]); break; case "cheat": s.Cheats.Add(new() { Name = "t", Code = A(2), Enabled = true }); s.ApplyCheats(); break;
+                    case "info": Log.Write($"TEST durum: kare={s.FrameCounter} {s.Width}x{s.Height} oran={s.Aspect:0.###} duraklı={s.Paused} seçenek={s.Options.Count} disk={s.DiskCount} süreç={(s.HostPid == Environment.ProcessId ? "AYNI" : "ayrı")} fps={s.CoreFps:0.##} ses={s.AudioInfo}"); break;
+                }
+                break;
+            case "launch": _ = Games.Play(Library.Games.First(g => g.Name == Rest(1))); break; // iletişim kutusu çıkarsa beklemez
+            case "set": if (int.TryParse(A(2), out var iv)) Settings.Set(A(1), iv); else if (bool.TryParse(A(2), out var bv)) Settings.Set(A(1), bv); else Settings.Set(A(1), A(2)); break;
+            case "menu": M.Show(w, A(1) == "game" ? Games.Menu(new[] { Library.Games[0] }, null, w.Library_) : A(1) == "options" ? Games.CurrentView!.OptionsMenu(new()) : A(1) == "save" ? Games.CurrentView!.SaveMenu() : App.MainMenu(), new Point(250, 120)); break;
+            case "menushot": { var top = TopLevel.GetTopLevel(M.Last!)!; using var mb = new RenderTargetBitmap(new PixelSize((int)top.Bounds.Width, (int)top.Bounds.Height)); mb.Render(top); mb.Save(A(1)); if (A(2) != "keep") M.Last!.Close(); break; }
+            case "full": Games.CurrentView!.ToggleFullScreen(); break;
+            case "focus": w.Library_.Side.FocusList(); break;
+            case "padkey": App.Prefs!.DevSelect(A(1)); break;
+            case "bind": App.Prefs!.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, PhysicalKey = Enum.Parse<Avalonia.Input.PhysicalKey>(A(1)), Source = App.Prefs }); break;
+            case "about": new AboutWindow().Show(); break;
+            case "filter": Settings.Shader = Rest(1); break;
+            case "gpu": { var png = await Games.CurrentView!.Screen.Capture(); if (png is null) Log.Write("TEST yakalanamadı"); else { File.WriteAllBytes(Rest(1), png); Log.Write($"TEST filtreli görüntü {png.Length} bayt"); } break; }
+            case "setup": if (A(1) == "") w.ShowSetup(); else ((SetupAssistant)Setup!).Go(int.Parse(A(1))); break;
+            case "shader": Games.CurrentView!.ConfigureShader(); break;
+            case "param": { var gs = Games.CurrentView!.Session.System; var pv = new Dictionary<string, double>(Shaders.For(gs).Values) { [A(1)] = double.Parse(A(2), CultureInfo.InvariantCulture) }; Shaders.Save(gs, pv); break; }
+            case "alive": Log.Write($"TEST ayakta: oyun={Games.Current is not null} pencere={((Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows.Count} çekirdek süreci={System.Diagnostics.Process.GetProcessesByName(Path.GetFileNameWithoutExtension(Environment.ProcessPath)).Count(p => p.Id != Environment.ProcessId && p.Id == (_pid ?? 0))}"); break;
+            case "playwith": await Games.Play(Library.Games.First(g => g.Name == Rest(2)), null, CoreStore.Get(A(1))!, fresh: true); break;
+            case "fetch": { var fg = Homebrew.AddToLibrary((await Homebrew.Fetch()).SelectMany(x => x.Games).First(g => g.Name == Rest(1))); if (fg.SourceUrl is not null) await Homebrew.Materialize(fg, null); break; }
+            case "bench": // bench <çekirdek> <oyun>: ısınmadan sonra 2 sn'deki kare sayısı
+                {
+                    var bt = Games.Play(Library.Games.First(g => g.Name == Rest(2)), null, CoreStore.Get(A(1))!, fresh: true); await Task.WhenAny(bt, Task.Delay(5000));
+                    if (Games.Current is not { } bs) { foreach (var al in ((Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows.OfType<Alert>().ToList()) { Log.Write($"TEST hız {A(1)}: açılmadı: {al.Message} {al.Info.Replace('\n', ' ')}"); al.Close(); } await bt; break; }
+                    await Task.Delay(1200); var f0 = bs.FrameCounter; var bw = System.Diagnostics.Stopwatch.StartNew(); await Task.Delay(2000); if (bs.Closed) { Log.Write($"TEST hız {A(1)}: çöktü"); break; }
+                    var bf = (bs.FrameCounter - f0) / bw.Elapsed.TotalSeconds; Log.Write($"TEST hız {A(1)}: {bf:0} kare/sn = {bf / bs.CoreFps:0.0} kat"); if (A(1).Length > 0) File.WriteAllBytes(Path.Combine(Paths.Home, $"bench-{A(1)}.png"), bs.Png() ?? Array.Empty<byte>()); await bs.Close(false); break;
+                }
+            case "hostpid": _pid = Games.Current?.HostPid; break;
+            case "hostkill": System.Diagnostics.Process.GetProcessById(Games.Current!.HostPid).Kill(); break;
+            case "answer": { var al = ((Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!).Windows.OfType<Alert>().Last(); Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(al).OfType<MacButton>().ElementAt(int.Parse(A(1))).Press(); break; }
+            case "hud":
+                {
+                    var hud = Games.CurrentView!._hud; var root = TopLevel.GetTopLevel(hud); Log.Write($"TEST çubuk: {hud.Parent?.GetType().Name} pencere={root?.GetType().Name} konum={(root is null ? "yok" : hud.PointToScreen(default).ToString())} oyun={Games.CurrentView!.PointToScreen(default)} boyut={hud.Bounds.Size} saydamlık={hud.Opacity}");
+                    if (root is not null && A(1).Length > 0) { using var hb = new RenderTargetBitmap(new PixelSize((int)root.Bounds.Width, (int)root.Bounds.Height)); hb.Render(root); hb.Save(Rest(1)); } break;
+                }
+            case "resolve": new ResolveWindow().Show(w); break;
+            case "undock": Games.CurrentView!.Undock(); break;
+            case "scale": { var it = ((GameWindow)TopLevel.GetTopLevel(Games.CurrentView!)!).ScaleMenu().OfType<MenuItem>().ToList(); Log.Write($"TEST ölçekler: {it.Count}"); it[int.Parse(A(1)) - 1].RaiseEvent(new Avalonia.Interactivity.RoutedEventArgs(MenuItem.ClickEvent, it[int.Parse(A(1)) - 1])); break; }
+            case "winkey": { var tw = A(1) == "prefs" ? (Window)App.Prefs! : w; tw.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Enum.Parse<Avalonia.Input.Key>(A(2).Split('+')[^1]), KeyModifiers = A(2).Contains('+') ? Avalonia.Input.KeyModifiers.Control : 0, Source = tw }); break; }
+            case "shoot": await Games.CurrentView!.Shoot(A(1) == "native"); break;
+            case "db": Log.Write($"TEST kitaplık: oyun={Library.Games.Count} kayıt={Library.States.Count} görüntü={Library.Shots.Count} hata={Importer.Failures.Count} | {string.Join(", ", Library.Games.Take(4).Select(g => $"{g.Name}[{g.RawName}] {g.PlayCount}x"))}"); break;
+            case "title": { var tg = Library.Games.First(g => g.RawName == Rest(1).Split('|')[0]); tg.Title = Rest(1).Split('|')[1]; Library.Save(tg); Library.NotifyChanged(); break; }
+            case "games": Log.Write("TEST oyunlar: " + string.Join(", ", Library.Games.OrderBy(g => g.RawName).Select(g => $"{g.RawName}={g.System?.ShortId}{(Path.IsPathRooted(g.RomPath) ? "(yerinde)" : "")}[{Path.GetExtension(g.RomPath)}]")) + " | hatalar: " + string.Join(", ", Importer.Failures.Select(f => $"{f.File}:{f.Kind}"))); break;
+            case "log": Log.Write("TEST " + Rest(1)); break;
+            case "quit": w.Close(); break;
+            default: throw new InvalidDataException(line);
+        }
+        await Task.Delay(30);
+    }
+
+    /// <summary>shot dosya.png [pencere başlığı]</summary>
+    static void Shot(string path, string title)
+    {
+        var life = (Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
+        var w = title.Length == 0 ? App.MainWin! : life.Windows.FirstOrDefault(x => x.Title == title) ?? life.Windows.Last(); const double k = 1;
+        using var b = new RenderTargetBitmap(new PixelSize((int)(w.ClientSize.Width * k), (int)(w.ClientSize.Height * k)), new Vector(96 * k, 96 * k)); b.Render(w); b.Save(path); Log.Write($"TEST görüntü {path} {w.ClientSize}");
+    }
+}

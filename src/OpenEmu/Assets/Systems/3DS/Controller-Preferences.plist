@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>OEControllerImageKey</key>
+	<string>controller_3ds</string>
+	<key>OEControllerImageMaskKey</key>
+	<string>controller_3ds_mask</string>
+	<key>OEControllerKeyPositionKey</key>
+	<dict>
+		<key>OE3DSButtonUp</key>
+		<string>{108, 134}</string>
+		<key>OE3DSButtonDown</key>
+		<string>{108, 102}</string>
+		<key>OE3DSButtonLeft</key>
+		<string>{92, 118}</string>
+		<key>OE3DSButtonRight</key>
+		<string>{124, 118}</string>
+		<key>OE3DSAnalogUp</key>
+		<string>{108, 200}</string>
+		<key>OE3DSAnalogDown</key>
+		<string>{108, 170}</string>
+		<key>OE3DSAnalogLeft</key>
+		<string>{93, 185}</string>
+		<key>OE3DSAnalogRight</key>
+		<string>{123, 185}</string>
+		<key>OE3DSRightAnalogUp</key>
+		<string>{363, 208}</string>
+		<key>OE3DSRightAnalogDown</key>
+		<string>{363, 196}</string>
+		<key>OE3DSRightAnalogLeft</key>
+		<string>{357, 202}</string>
+		<key>OE3DSRightAnalogRight</key>
+		<string>{369, 202}</string>
+		<key>OE3DSButtonA</key>
+		<string>{414, 158}</string>
+		<key>OE3DSButtonB</key>
+		<string>{392, 136}</string>
+		<key>OE3DSButtonX</key>
+		<string>{392, 180}</string>
+		<key>OE3DSButtonY</key>
+		<string>{370, 158}</string>
+		<key>OE3DSButtonL</key>
+		<string>{90, 232}</string>
+		<key>OE3DSButtonR</key>
+		<string>{410, 232}</string>
+		<key>OE3DSButtonZL</key>
+		<string>{132, 232}</string>
+		<key>OE3DSButtonZR</key>
+		<string>{367, 232}</string>
+		<key>OE3DSButtonStart</key>
+		<string>{301, 73}</string>
+		<key>OE3DSButtonSelect</key>
+		<string>{199, 73}</string>
+		<key>OE3DSButtonHome</key>
+		<string>{250, 73}</string>
+	</dict>
+</dict>
+</plist>

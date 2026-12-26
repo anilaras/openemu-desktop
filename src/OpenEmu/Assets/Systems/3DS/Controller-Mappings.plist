@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>OEControllerMicrosoftXbox360</key>
+	<dict>
+		<key>OE3DSButtonUp</key>
+		<string>OEControllerMicrosoftXbox360DPadUp</string>
+		<key>OE3DSButtonDown</key>
+		<string>OEControllerMicrosoftXbox360DPadDown</string>
+		<key>OE3DSButtonLeft</key>
+		<string>OEControllerMicrosoftXbox360DPadLeft</string>
+		<key>OE3DSButtonRight</key>
+		<string>OEControllerMicrosoftXbox360DPadRight</string>
+		<key>OE3DSAnalogUp</key>
+		<string>OEControllerMicrosoftXbox360LeftAnalogUp</string>
+		<key>OE3DSAnalogLeft</key>
+		<string>OEControllerMicrosoftXbox360LeftAnalogLeft</string>
+		<key>OE3DSRightAnalogUp</key>
+		<string>OEControllerMicrosoftXbox360RightAnalogUp</string>
+		<key>OE3DSRightAnalogLeft</key>
+		<string>OEControllerMicrosoftXbox360RightAnalogLeft</string>
+		<key>OE3DSButtonA</key>
+		<string>OEControllerMicrosoftXbox360ButtonB</string>
+		<key>OE3DSButtonB</key>
+		<string>OEControllerMicrosoftXbox360ButtonA</string>
+		<key>OE3DSButtonX</key>
+		<string>OEControllerMicrosoftXbox360ButtonY</string>
+		<key>OE3DSButtonY</key>
+		<string>OEControllerMicrosoftXbox360ButtonX</string>
+		<key>OE3DSButtonL</key>
+		<string>OEControllerMicrosoftXbox360ButtonLeftShoulder</string>
+		<key>OE3DSButtonR</key>
+		<string>OEControllerMicrosoftXbox360ButtonRightShoulder</string>
+		<key>OE3DSButtonZL</key>
+		<string>OEControllerMicrosoftXbox360ButtonLeftTrigger</string>
+		<key>OE3DSButtonZR</key>
+		<string>OEControllerMicrosoftXbox360ButtonRightTrigger</string>
+		<key>OE3DSButtonStart</key>
+		<string>OEControllerMicrosoftXbox360ButtonStart</string>
+		<key>OE3DSButtonSelect</key>
+		<string>OEControllerMicrosoftXbox360ButtonBack</string>
+		<key>OE3DSButtonHome</key>
+		<string>OEControllerMicrosoftXbox360ButtonLeftAnalog</string>
+	</dict>
+</dict>
+</plist>
