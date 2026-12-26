@@ -25,6 +25,8 @@ public sealed class GameSystem
     public bool Shipped { get; init; }
     /// <summary>Klavyesi olan bilgisayarlar (OESystemTypeComputer): tuşlar doğrudan çekirdeğe gider, uygulama kısayolları Ctrl+Shift ister.</summary>
     public bool IsComputer { get; init; }
+    /// <summary>Oyun görüntüsüne tıklayınca fare oyuna kilitlenir.</summary>
+    public bool UsesMouse => ShortId is "dos" or "amiga";
     public required List<ControlSection> Controls { get; init; }
     public required Dictionary<string, int> KeyboardDefaults { get; init; }
     /// <summary>Kontrol adı → Xbox 360 düğme adı (SDL standart oyun kolu eşlemesine çevrilir).</summary>

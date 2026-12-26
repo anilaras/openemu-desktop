@@ -280,6 +280,7 @@ public static partial class L
         ["Copy Parameters"] = ("Copy Parameters", "Parametreleri Kopyala"),
         ["Paste Parameters"] = ("Paste Parameters", "Parametreleri Yapıştır"),
         ["Pointer: Mouse"] = ("Pointer: Mouse", "İşaretçi: Fare"), ["Pointer: Right Stick"] = ("Pointer: Right Stick", "İşaretçi: Sağ Çubuk"), ["Select Wii Controller"] = ("Select Wii Controller", "Wii Kumandasını Seç"),
+        ["Mouse Captured"] = ("Press Ctrl+F10 to release the mouse", "Fareyi bırakmak için Ctrl+F10"), ["Capture Mouse on Click"] = ("Capture Mouse on Click", "Tıklayınca Fareyi Kilitle"),
         ["Missing system library: %@"] = ("This core needs a system library that is not installed: %@\n\nInstall it with your package manager and try again.", "Bu çekirdek, kurulu olmayan bir sistem kütüphanesi istiyor: %@\n\nPaket yöneticinle kurup yeniden dene."),
         ["Update All"] = ("Update All", "Tümünü Güncelle"),
         ["Starting Game"] = ("Starting %@…", "%@ başlatılıyor…"),

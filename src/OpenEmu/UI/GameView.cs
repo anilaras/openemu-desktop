@@ -29,21 +29,37 @@ public sealed class GameView : Panel
     {
         Session = s; Focusable = true; FocusAdorner = null; Background = Brushes.Black; Screen = new GameScreen(s) { Fixed = () => IsFull && _win is GameWindow g ? g.FullSize : null }; _hud = new Hud(this) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 0, 0, 19) }; Children.Add(Screen); Children.Add(_notice); Children.Add(_hud);
         AutomationProperties.SetName(this, s.Game.Name); _hide = new(TimeSpan.FromSeconds(1.5), DispatcherPriority.Background, (_, _) => { if (_hud.IsPointerOver || _hud.Busy) return; _hide!.Stop(); HideHud(); Cursor = new Cursor(StandardCursorType.None); }); _hide.Stop();
+        _tip = new Border { Background = C.B(0, 0.7), CornerRadius = new(6), Padding = new(12, 6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 14, 0, 0), IsHitTestVisible = false, Opacity = 0, Transitions = new() { new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromSeconds(0.3) } }, Child = T.Block(L.T("Mouse Captured"), 13, FontWeight.Medium, C.White) }; Children.Add(_tip);
+        s.StateChanged += () => { if (s.Paused) ReleaseMouse(); }; Screen.SizeChanged += (_, _) => Recenter();
         s.StateChanged += _hud.InvalidateVisual; s.Notify += _notice.Show; s.SpecialKey += OnSpecial; s.Ended += OnEnded; SizeChanged += (_, _) => PlaceHud(); ShowHud();
     }
+
+    // ---- Fare kilidi (DOS, Amiga) ----
+    readonly Border _tip; int _tipNo; static bool ClickLocks { get => Settings.Get("captureMouse", true); set => Settings.Set("captureMouse", value); }
+    ((int X, int Y) Center, int Slack) Middle() { var r = Screen.Picture; var p = Screen.PointToScreen(r.Center); return ((p.X, p.Y), (int)(Math.Min(r.Width, r.Height) * (_win?.RenderScaling ?? 1) / 4)); }
+    void Recenter() { if (MouseLock.Active && _win is not null && Screen.Picture.Width >= 1) { var (c, s) = Middle(); MouseLock.Move(c, s); } }
+    void WinMoved(object? s, PixelPointEventArgs e) => Recenter();
+    /// <summary>İmleci gizleyip oyuna kilitler; Ctrl+F10, duraklatma ya da pencere değiştirme bırakır.</summary>
+    internal async void CaptureMouse()
+    {
+        if (!Session.System.UsesMouse || Session.Paused || Session.Closed || _win is not { IsActive: true } || Screen.Picture.Width < 1 || MouseLock.Active) return;
+        var (c, slack) = Middle(); if (!MouseLock.Start(OperatingSystem.IsWindows() ? _win.TryGetPlatformHandle()?.Handle ?? 0 : 0, c, slack)) return;
+        _hide.Stop(); HideHud(); Cursor = new Cursor(StandardCursorType.None); _tip.Opacity = 1; var n = ++_tipNo; await Task.Delay(2500); if (n == _tipNo) _tip.Opacity = 0;
+    }
+    internal void ReleaseMouse(bool restore = true) { if (!MouseLock.Active) return; MouseLock.Stop(restore); _tipNo++; _tip.Opacity = 0; ShowHud(); }
 
     // ---- Pencere ilişkisi ----
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        base.OnAttachedToVisualTree(e); _win = TopLevel.GetTopLevel(this) as Window; if (_win is null) return; _win.Activated += Activated; _win.Deactivated += Deactivated;
+        base.OnAttachedToVisualTree(e); _win = TopLevel.GetTopLevel(this) as Window; if (_win is null) return; _win.Activated += Activated; _win.Deactivated += Deactivated; _win.PositionChanged += WinMoved;
     }
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); if (_popup is not null) _popup.IsOpen = false; if (_win is { } w) { w.Activated -= Activated; w.Deactivated -= Deactivated; } _win = null; }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); ReleaseMouse(false); if (_popup is not null) _popup.IsOpen = false; if (_win is { } w) { w.Activated -= Activated; w.Deactivated -= Deactivated; w.PositionChanged -= WinMoved; } _win = null; }
     void Activated(object? s, EventArgs e) { Session.SetFocused(true); if (_autoPaused) { _autoPaused = false; Session.SetPaused(false); } Focus(); ShowHud(); }
-    void Deactivated(object? s, EventArgs e) { _down.Clear(); Session.SetFocused(false); if (Settings.BackgroundPause && !Session.Paused && !Session.Closed && _shaderWin is not { IsActive: true }) { _autoPaused = true; Session.SetPaused(true); } }
+    void Deactivated(object? s, EventArgs e) { ReleaseMouse(false); _down.Clear(); Session.SetFocused(false); if (Settings.BackgroundPause && !Session.Paused && !Session.Closed && _shaderWin is not { IsActive: true }) { _autoPaused = true; Session.SetPaused(true); } }
     public void Raise() { _win?.Activate(); Focus(); }
     public bool Embedded => _win is MainWindow;
 
-    void OnEnded() { _shaderWin?.Close(); if (_win is MainWindow m) m.Unembed(); else if (_win is GameWindow g) g.ForceClose(); }
+    void OnEnded() { ReleaseMouse(); _shaderWin?.Close(); if (_win is MainWindow m) m.Unembed(); else if (_win is GameWindow g) g.ForceClose(); }
 
     public async Task RequestClose()
     {
@@ -72,19 +88,23 @@ public sealed class GameView : Panel
             case Key.W: _ = RequestClose(); return; case Key.M: if (_win is { } w) w.WindowState = WindowState.Minimized; return; case Key.OemPlus or Key.Add: Session.SetVolume(Settings.Volume + 0.1); ShowHud(); return; case Key.OemMinus or Key.Subtract: Session.SetVolume(Settings.Volume - 0.1); ShowHud(); return;
             case Key.OemComma: App.ShowPreferences(); return; case >= Key.D1 and <= Key.D9 when Settings.QuickSlots: Quick(e.Key - Key.D0, shift && !pc); return;
         }
+        if (e.Key == Key.F10 && e.KeyModifiers == KeyModifiers.Control && Session.System.UsesMouse) { if (MouseLock.Active) ReleaseMouse(); else CaptureMouse(); return; }
         if (e.Key == Key.F11 || e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.Alt) { ToggleFullScreen(); return; }
         if (e.Key == Key.Escape && !pc && _win?.WindowState == WindowState.FullScreen) { ToggleFullScreen(); return; }
         var u = Hid.Usage(e.PhysicalKey); if (u != 0 && _down.Add(u)) EmuThread.SetKey(u, true);
     }
     protected override void OnKeyUp(KeyEventArgs e) { var u = Hid.Usage(e.PhysicalKey); if (u != 0) { _down.Remove(u); EmuThread.SetKey(u, false); } e.Handled = true; }
-    protected override void OnLostFocus(RoutedEventArgs e) { _down.Clear(); EmuThread.ReleaseKeys(); }
+    protected override void OnLostFocus(RoutedEventArgs e) { ReleaseMouse(false); _down.Clear(); EmuThread.ReleaseKeys(); }
 
     Point _last;
-    protected override void OnPointerMoved(PointerEventArgs e) { var p = e.GetPosition(this); if (p != _last) { _last = p; ShowHud(); } Pointer_(e); }
-    protected override void OnPointerPressed(PointerPressedEventArgs e) { Focus(); if (e.Handled) return; Pointer_(e); if (e.ClickCount == 2 && Session.System is { IsComputer: false, ShortId: not ("nds" or "3ds" or "wii") }) ToggleFullScreen(); }
+    protected override void OnPointerMoved(PointerEventArgs e) { if (MouseLock.Active) { Pointer_(e); return; } var p = e.GetPosition(this); if (p != _last) { _last = p; ShowHud(); } Pointer_(e); }
+    protected override void OnPointerPressed(PointerPressedEventArgs e) { Focus(); if (e.Handled) return;
+        // Kilitleyen tıklama oyuna gitmez.
+        if (!MouseLock.Active && ClickLocks && Session.System.UsesMouse && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed && Screen.Picture.Contains(e.GetPosition(Screen))) { CaptureMouse(); if (MouseLock.Active) return; }
+        Pointer_(e); if (e.ClickCount == 2 && Session.System is { IsComputer: false, ShortId: not ("nds" or "3ds" or "wii") }) ToggleFullScreen(); }
     protected override void OnPointerReleased(PointerReleasedEventArgs e) => Pointer_(e);
     protected override void OnPointerExited(PointerEventArgs e) { if (!_hud.Busy) { _hide.Stop(); _hide.Interval = TimeSpan.FromSeconds(_popup is { IsOpen: true } ? 1.5 : 0.5); _hide.Start(); } }
-    void Pointer_(PointerEventArgs e) { var r = Screen.Picture; if (r.Width < 1) return; var p = e.GetCurrentPoint(Screen); Session.Pointer((p.Position.X - r.X) / r.Width, (p.Position.Y - r.Y) / r.Height, p.Properties.IsLeftButtonPressed && r.Contains(p.Position) && !_hud.IsPointerOver, p.Properties.IsRightButtonPressed); }
+    void Pointer_(PointerEventArgs e) { var r = Screen.Picture; if (r.Width < 1) return; var p = e.GetCurrentPoint(Screen); Session.Pointer((p.Position.X - r.X) / r.Width, (p.Position.Y - r.Y) / r.Height, p.Properties.IsLeftButtonPressed && (MouseLock.Active || r.Contains(p.Position) && !_hud.IsPointerOver), p.Properties.IsRightButtonPressed); }
 
     // ---- HUD ----
     /// <summary>"Always Hide HUD" seçiliyse çubuk hiç görünmez.</summary>
@@ -93,7 +113,7 @@ public sealed class GameView : Panel
     void HideHud() { _hud.Opacity = 0; _hud.IsHitTestVisible = false; if (_popup is { IsOpen: true } p) DispatcherTimer.RunOnce(() => { if (_hud.Opacity == 0) p.IsOpen = false; }, TimeSpan.FromSeconds(0.3)); }
     public void ShowHud()
     {
-        Cursor = Cursor.Default; _hide.Stop(); _hide.Interval = TimeSpan.FromSeconds(1.5); _hide.Start(); if (HudHidden) return;
+        if (MouseLock.Active) return; Cursor = Cursor.Default; _hide.Stop(); _hide.Interval = TimeSpan.FromSeconds(1.5); _hide.Start(); if (HudHidden) return;
         if (_popup is not null && _hud.Parent == _popup && !_popup.IsOpen && _win is { IsVisible: true, WindowState: not WindowState.Minimized }) _popup.IsOpen = true; _hud.Opacity = 1; _hud.IsHitTestVisible = true;
     }
     /// <summary>Çubuk pencereye sığmıyorsa pencerenin altına ayrı bir yüzeyde konur (GameControlsBar.repositionOnGameWindow).</summary>
@@ -155,6 +175,7 @@ public sealed class GameView : Panel
         var ch = new List<Control> { M.Item(L.T("Add Cheat…"), AddCheat) }; if (s.Cheats.Count > 0) ch.Add(M.Sep); ch.AddRange(s.Cheats.Select(c => M.Item(c.Name, () => { c.Enabled = !c.Enabled; s.ApplyCheats(); }, check: c.Enabled))); yield return M.Sub(L.T("Select Cheat"), ch);
         var cores = CoreStore.For(s.System).Where(c => c.Installed).OrderBy(c => c.Name).ToList(); if (cores.Count > 1) yield return M.Sub(L.T("Select Core"), cores.Select(c => M.Item(c.Name, () => SwitchCore(c), check: c == s.CoreInfo)));
         if (s.DiskCount > 1) yield return M.Sub(L.T("Select Disc"), Enumerable.Range(0, s.DiskCount).Select(i => M.Item(L.F("Disc %u", i + 1), () => s.SetDisk(i), check: i == s.DiskIndex)));
+        if (s.System.UsesMouse) yield return M.Item(L.T("Capture Mouse on Click"), () => ClickLocks = !ClickLocks, check: ClickLocks, keys: "Ctrl+F10");
         if (s.System.ShortId == "wii" && s.PortTypes.Count > 1)
         {
             var ir = s.Options.FirstOrDefault(o => o.Key == GameSession.WiiPointer)?.Value; var wii = s.PortTypes.Where(t => t.Id != 0).Select(t => (Control)M.Item(t.Name, () => s.SetWiiRemote(t.Id), check: t.Id == s.WiiRemote)).ToList();
@@ -235,7 +256,7 @@ public sealed class Hud : Control
     sealed class Frost : ICustomDrawOperation
     {
         readonly bool _solid; public Rect Bounds { get; } public Frost(Rect r, bool solid) { Bounds = r; _solid = solid; }
-        public void Dispose() { } public bool HitTest(Point p) => true; public bool Equals(ICustomDrawOperation? o) => false;
+        public void Dispose() { } public bool HitTest(Point p) => Bounds.Contains(p); public bool Equals(ICustomDrawOperation? o) => false;
         public void Render(ImmediateDrawingContext context)
         {
             if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature f) return; using var l = f.Lease(); var c = l.SkCanvas; var r = new SKRect(0, 0, (float)Bounds.Width, (float)Bounds.Height);

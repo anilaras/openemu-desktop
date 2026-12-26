@@ -250,6 +250,7 @@ public sealed class GameSession
             static short S(float f) => (short)(Math.Clamp(f, -1, 1) * 32767);
             _in->Buttons[p] = (ushort)mask; _in->Analog[p * 4] = S(lx); _in->Analog[p * 4 + 1] = S(ly); _in->Analog[p * 4 + 2] = S(rx); _in->Analog[p * 4 + 3] = S(ry);
         }
+        if (System.UsesMouse) { var (dx, dy) = MouseLock.Poll(); if (!Paused) { _in->MouseX += dx; _in->MouseY += dy; } }
         // Bilgisayarlarda kontrole atanmamış her tuş oyunun klavyesine gider.
         if (System.IsComputer) for (var i = 0; i < 32; i++) { var bits = 0; for (var b = 0; b < 8; b++) if (EmuThread.Key(i * 8 + b) && !_bound.Contains(i * 8 + b)) bits |= 1 << b; _in->Keys[i] = (byte)bits; }
         foreach (var g in _special.GroupBy(s => s.Name))
@@ -284,10 +285,13 @@ public sealed class GameSession
         }
     });
 
+    bool _wasLocked;
     /// <summary>İşaretçi (NDS dokunmatik ekranı, ışın tabancası, fare). x, y: görüntü alanında 0–1.</summary>
     public unsafe void Pointer(double x, double y, bool down, bool right)
     {
-        if (Closed) return; int nx = (int)(Math.Clamp(x * 2 - 1, -1, 1) * 32767), ny = (int)(Math.Clamp(y * 2 - 1, -1, 1) * 32767);
+        if (Closed) return; if (MouseLock.Active) { _in->PtrDown = down ? 1 : 0; _in->PtrRight = right ? 1 : 0; _wasLocked = true; return; } // hareketi ReadInput okur
+        int nx = (int)(Math.Clamp(x * 2 - 1, -1, 1) * 32767), ny = (int)(Math.Clamp(y * 2 - 1, -1, 1) * 32767);
+        if (_wasLocked) { _wasLocked = false; _in->PtrX = nx; _in->PtrY = ny; }
         _in->MouseX += (nx - _in->PtrX) * Width / 65534; _in->MouseY += (ny - _in->PtrY) * Height / 65534;
         _in->PtrX = nx; _in->PtrY = ny; _in->PtrDown = down ? 1 : 0; _in->PtrRight = right ? 1 : 0;
     }

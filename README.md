@@ -56,7 +56,8 @@ Orijinal menüyle aynıdır, ⌘ yerine Ctrl kullanılır. Hepsi kenar çubuğun
 | Boşluk / Backspace, F5 / F9 / F12 | Hızlı ileri / geri sarma, hızlı kayıt / yükleme / ekran görüntüsü (değiştirilebilir) |
 
 Klavyeli sistemlerde (DOS, Amiga, Commodore 64, MSX, Atari 8-bit) tuşların tümü oyuna gider; oyun kısayolları Ctrl yerine **Ctrl+Shift** ile çalışır
-(ör. hızlı kayıt Ctrl+Shift+S). F5, F9, F12, Boşluk ve Backspace kısayolları bu sistemlerde kapalıdır.
+(ör. hızlı kayıt Ctrl+Shift+S). F5, F9, F12, Boşluk ve Backspace kısayolları bu sistemlerde kapalıdır. DOS ve Amiga'da oyun görüntüsüne
+tıklayınca fare oyuna kilitlenir, **Ctrl+F10** bırakır (dişli menüsünden kapatılabilir).
 
 Menülerde Alt'a basılı tutunca "Yükle" yerine "Sil" çıkar. Tercihler penceresinde ↑↑↓↓←→←→BA gizli "Secrets" sayfasını açar.
 

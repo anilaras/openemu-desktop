@@ -104,6 +104,15 @@ static class Dev
             case "db": Log.Write($"TEST kitaplık: oyun={Library.Games.Count} kayıt={Library.States.Count} görüntü={Library.Shots.Count} hata={Importer.Failures.Count} | {string.Join(", ", Library.Games.Take(4).Select(g => $"{g.Name}[{g.RawName}] {g.PlayCount}x"))}"); break;
             case "title": { var tg = Library.Games.First(g => g.RawName == Rest(1).Split('|')[0]); tg.Title = Rest(1).Split('|')[1]; Library.Save(tg); Library.NotifyChanged(); break; }
             case "games": Log.Write("TEST oyunlar: " + string.Join(", ", Library.Games.OrderBy(g => g.RawName).Select(g => $"{g.RawName}={g.System?.ShortId}{(Path.IsPathRooted(g.RomPath) ? "(yerinde)" : "")}[{Path.GetExtension(g.RomPath)}]")) + " | hatalar: " + string.Join(", ", Importer.Failures.Select(f => $"{f.File}:{f.Kind}"))); break;
+            case "mouse": // mouse lock|key|move dx dy adım|state
+                {
+                    var mv = Games.CurrentView!;
+                    if (A(1) == "lock") mv.CaptureMouse();
+                    else if (A(1) == "key") mv.RaiseEvent(new Avalonia.Input.KeyEventArgs { RoutedEvent = Avalonia.Input.InputElement.KeyDownEvent, Key = Avalonia.Input.Key.F10, KeyModifiers = Avalonia.Input.KeyModifiers.Control, Source = mv });
+                    else if (A(1) == "move") { var p = A(2).Split(' ').Select(int.Parse).ToArray(); for (var i = 0; i < p[2]; i++) { OpenEmu.Input.MouseLock.Nudge(p[0], p[1]); await Task.Delay(8); } }
+                    else Log.Write($"TEST fare: kilitli={OpenEmu.Input.MouseLock.Active} pencere etkin={(TopLevel.GetTopLevel(mv) as Window)?.IsActive} çubuk={mv._hud.Opacity}");
+                    break;
+                }
             case "log": Log.Write("TEST " + Rest(1)); break;
             case "quit": w.Close(); break;
             default: throw new InvalidDataException(line);
