@@ -83,3 +83,10 @@ footer{padding:90px 0 60px}.foot{display:flex;align-items:flex-start;justify-con
 
 /* Sistem listesinin altındaki not */
 .item .more { margin-top: 16px; font-size: 13px; opacity: .8; }
+
+/* Çerez onayı */
+.consent{position:fixed;z-index:9;left:16px;right:16px;bottom:16px;max-width:640px;margin:0 auto;padding:14px 16px;display:flex;align-items:center;gap:20px;border-radius:10px;background:#232326;color:var(--bright);font-size:13px;box-shadow:0 0 0 1px #ffffff24,0 16px 50px #000}
+.consent[hidden]{display:none}.consent p{margin:0;flex:1}.consent div{display:flex;gap:10px}
+.consent button{padding:8px 14px;border-radius:4px;font-weight:700;white-space:nowrap;background:linear-gradient(#ffffff1f,#ffffff08),#3a3a3f;box-shadow:inset 0 1px 0 #ffffff40}.consent button:hover{background-color:#54545b}
+.legal.privacy{margin-top:14px}.cookies{color:var(--link);font-weight:700}.cookies:hover{color:#f0707a}
+@media(max-width:560px){.consent{flex-direction:column;align-items:stretch;gap:12px}.consent button{flex:1}}
