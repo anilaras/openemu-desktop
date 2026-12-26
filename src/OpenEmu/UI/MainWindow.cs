@@ -120,11 +120,12 @@ public sealed class MainWindow : AppWindow
     public void SetChrome(bool on) => _bar.IsVisible = on;
     public GameView? Embedded => _game;
 
+    internal void AllowClose() { _allowClose = true; SaveSize(); }
+    void SaveSize() { if (_sizeDirty) { Settings.Set("mainWidth", Width); Settings.Set("mainHeight", Height); } }
     protected override async void OnClosing(WindowClosingEventArgs e)
     {
         base.OnClosing(e); if (_allowClose) return;
-        if (_sizeDirty) { Settings.Set("mainWidth", Width); Settings.Set("mainHeight", Height); }
-        if (_game is { } g) { e.Cancel = true; await g.RequestClose(); return; }
+        SaveSize(); if (_game is { } g) { e.Cancel = true; await g.RequestClose(); return; }
         if (Games.Current is not null)
         {
             e.Cancel = true; if (!await Alert.Confirm(L.T("Are you sure you want to quit the application?"), L.T("OpenEmu will save and quit all games that are currently running."), L.T("Quit"), this)) return;

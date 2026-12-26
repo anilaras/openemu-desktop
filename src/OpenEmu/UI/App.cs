@@ -49,6 +49,13 @@ public sealed class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d)
         {
             Library.Open(); EmuThread.Start(); d.ShutdownMode = ShutdownMode.OnMainWindowClose; d.MainWindow = MainWin = new MainWindow();
+            // Windows kapanırken ya da kurulum programı güncellerken: soru sorulmaz, açık oyun otomatik kaydedilip kapatılır.
+            d.ShutdownRequested += (_, _) =>
+            {
+                if (MainWin is { } main) main.AllowClose(); if (Games.Current is not { Closed: false }) return;
+                var frame = new Avalonia.Threading.DispatcherFrame(); var done = Games.CloseCurrent(); Avalonia.Threading.DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromSeconds(10));
+                done.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.Continue = false)); Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame); Log.Write("kapanma isteği: oyun kapatıldı");
+            };
             d.Exit += (_, _) => { EmuThread.Stop(); Importer.Cleanup(); Library.Close(); };
             MainWin.Opened += (_, _) => { var files = Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList(); if (files.Count > 0) OpenOnStart(files); if (Settings.AutoInfo && Library.Games.Count > 0) _ = GameInfo.EnsureDatabase(); _ = CoreStore.ResumePending(); if (!Dev.Active) _ = CoreStore.CheckForUpdates(); Dev.Run(); };
         }

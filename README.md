@@ -16,7 +16,7 @@ Games run on [libretro](https://www.libretro.com) cores; sound and gamepads go t
 
 | | |
 |---|---|
-| Windows | Download [OpenEmu-win-x64.zip](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-win-x64.zip), unzip it and run `OpenEmu.exe`. The build is not code-signed, so Windows may show a warning |
+| Windows | Download [OpenEmu-Setup.exe](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-Setup.exe) and run it. It installs for your account only and needs no administrator rights; run a newer one over it to update, and uninstall it from Windows Settings (your games and saves are kept). Without installing: unzip [OpenEmu-win-x64.zip](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-win-x64.zip) and run `OpenEmu.exe`. The builds are not code-signed, so Windows may show a warning (More info → Run anyway) |
 | Linux | Download [OpenEmu-linux-x64.tar.gz](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-linux-x64.tar.gz); `tar xf OpenEmu-linux-x64.tar.gz && sh OpenEmu-linux-x64/install.sh`, then start OpenEmu from the applications menu |
 
 .NET does not have to be installed. Drag your games onto the window. The core a game needs is downloaded from the libretro build server, with
@@ -69,7 +69,7 @@ If something goes wrong, look at `openemu.log` in the same folder.
 
 ```powershell
 dotnet run --project src\OpenEmu          # development build
-powershell -File tools\publish.ps1        # packages for both platforms in dist\
+powershell -File tools\publish.ps1        # packages for both platforms in dist\ (the installer needs Inno Setup 6)
 ```
 
 - `src/OpenEmu/Core`: library (SQLite), importing, system definitions, translations, core/BIOS/game information
@@ -99,7 +99,7 @@ quit
 
 The `docs/` folder is a site that needs no build step (English and Turkish); GitHub Pages serves it from the `main` branch.
 
-For a new version, make the packages with `tools/publish.ps1`, create a release and add `dist/OpenEmu-win-x64.zip` and
+For a new version, make the packages with `tools/publish.ps1`, create a release and add `dist/OpenEmu-Setup.exe`, `dist/OpenEmu-win-x64.zip` and
 `dist/OpenEmu-linux-x64.tar.gz` without renaming them. The download buttons on the site always point to the latest release.
 
 The download and GitHub links are built from `REPO` in `docs/site.js`; update it if you fork or rename the repository.

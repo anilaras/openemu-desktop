@@ -16,7 +16,7 @@ Oyunlar [libretro](https://www.libretro.com) çekirdekleriyle çalışır; ses v
 
 | | |
 |---|---|
-| Windows | [OpenEmu-win-x64.zip](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-win-x64.zip) dosyasını indir, aç, `OpenEmu.exe`'yi çalıştır. Paket imzalı değildir; Windows uyarı gösterebilir |
+| Windows | [OpenEmu-Setup.exe](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-Setup.exe) dosyasını indirip çalıştır. Yalnızca senin hesabına kurulur, yönetici izni istemez; yeni sürüm üzerine kurularak güncellenir, Windows Ayarları'ndan kaldırılır (oyunların ve kayıtların kalır). Kurmadan kullanmak için [OpenEmu-win-x64.zip](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-win-x64.zip) dosyasını aç, `OpenEmu.exe`'yi çalıştır. Paketler imzalı değildir; Windows uyarı gösterebilir (Ek bilgi → Yine de çalıştır) |
 | Linux | [OpenEmu-linux-x64.tar.gz](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-linux-x64.tar.gz) dosyasını indir; `tar xf OpenEmu-linux-x64.tar.gz && sh OpenEmu-linux-x64/install.sh`, sonra uygulama menüsünden OpenEmu |
 
 .NET kurulu olması gerekmez. Oyunları pencereye sürükleyip bırak; gereken çekirdek, oyunu ilk açtığında onayınla
@@ -69,7 +69,7 @@ Sorun olursa aynı klasördeki `openemu.log` dosyasına bak.
 
 ```powershell
 dotnet run --project src\OpenEmu          # geliştirme sürümü
-powershell -File tools\publish.ps1        # dist\ altına iki platformun paketleri
+powershell -File tools\publish.ps1        # dist\ altına iki platformun paketleri (kurulum dosyası için Inno Setup 6 gerekir)
 ```
 
 - `src/OpenEmu/Core`: kütüphane (SQLite), içe aktarma, sistem tanımları, çeviriler, çekirdek/BIOS/oyun bilgisi
@@ -97,7 +97,7 @@ quit
 
 `docs/` klasörü derleme gerektirmeyen bir sitedir (İngilizce ve Türkçe); GitHub Pages onu `main` dalından yayınlar.
 
-Yeni sürüm: `tools/publish.ps1` ile paketleri üret, Releases bölümünde bir sürüm aç, `dist/OpenEmu-win-x64.zip` ve
+Yeni sürüm: `tools/publish.ps1` ile paketleri üret, Releases bölümünde bir sürüm aç, `dist/OpenEmu-Setup.exe`, `dist/OpenEmu-win-x64.zip` ve
 `dist/OpenEmu-linux-x64.tar.gz` dosyalarını adlarını değiştirmeden ekle. Sitedeki indirme düğmeleri hep son sürümü gösterir.
 
 İndirme ve GitHub bağlantıları `docs/site.js` içindeki `REPO` değerinden kurulur; depoyu çatallarsan ya da adını değiştirirsen onu güncelle.
