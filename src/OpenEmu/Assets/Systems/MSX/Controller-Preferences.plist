@@ -9,17 +9,17 @@
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
 		<key>OEMSXButtonUp</key>
-		<string>{0, 0}</string>
+		<string>{126, 269}</string>
 		<key>OEMSXButtonDown</key>
-		<string>{0, 0}</string>
+		<string>{126, 211}</string>
 		<key>OEMSXButtonLeft</key>
-		<string>{0, 0}</string>
+		<string>{97, 240}</string>
 		<key>OEMSXButtonRight</key>
-		<string>{0, 0}</string>
+		<string>{155, 240}</string>
 		<key>OEMSXButtonA</key>
-		<string>{0, 0}</string>
+		<string>{396, 248}</string>
 		<key>OEMSXButtonB</key>
-		<string>{0, 0}</string>
+		<string>{320, 232}</string>
 	</dict>
 </dict>
 </plist>

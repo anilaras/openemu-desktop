@@ -9,47 +9,47 @@
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
 		<key>OEJaguarButtonUp</key>
-		<string>{0, 0}</string>
+		<string>{112, 348}</string>
 		<key>OEJaguarButtonDown</key>
-		<string>{0, 0}</string>
+		<string>{112, 296}</string>
 		<key>OEJaguarButtonLeft</key>
-		<string>{0, 0}</string>
+		<string>{86, 322}</string>
 		<key>OEJaguarButtonRight</key>
-		<string>{0, 0}</string>
-		<key>OEJaguarButtonA</key>
-		<string>{0, 0}</string>
-		<key>OEJaguarButtonB</key>
-		<string>{0, 0}</string>
-		<key>OEJaguarButtonC</key>
-		<string>{0, 0}</string>
+		<string>{138, 322}</string>
 		<key>OEJaguarButtonPause</key>
-		<string>{0, 0}</string>
+		<string>{222, 340}</string>
 		<key>OEJaguarButtonOption</key>
-		<string>{0, 0}</string>
+		<string>{278, 340}</string>
+		<key>OEJaguarButtonA</key>
+		<string>{418, 346}</string>
+		<key>OEJaguarButtonB</key>
+		<string>{374, 316}</string>
+		<key>OEJaguarButtonC</key>
+		<string>{330, 286}</string>
 		<key>OEJaguarButton1</key>
-		<string>{0, 0}</string>
+		<string>{202, 244}</string>
 		<key>OEJaguarButton2</key>
-		<string>{0, 0}</string>
+		<string>{250, 244}</string>
 		<key>OEJaguarButton3</key>
-		<string>{0, 0}</string>
+		<string>{298, 244}</string>
 		<key>OEJaguarButton4</key>
-		<string>{0, 0}</string>
+		<string>{202, 200}</string>
 		<key>OEJaguarButton5</key>
-		<string>{0, 0}</string>
+		<string>{250, 200}</string>
 		<key>OEJaguarButton6</key>
-		<string>{0, 0}</string>
+		<string>{298, 200}</string>
 		<key>OEJaguarButton7</key>
-		<string>{0, 0}</string>
+		<string>{202, 156}</string>
 		<key>OEJaguarButton8</key>
-		<string>{0, 0}</string>
+		<string>{250, 156}</string>
 		<key>OEJaguarButton9</key>
-		<string>{0, 0}</string>
-		<key>OEJaguarButton0</key>
-		<string>{0, 0}</string>
+		<string>{298, 156}</string>
 		<key>OEJaguarButtonAsterisk</key>
-		<string>{0, 0}</string>
+		<string>{202, 112}</string>
+		<key>OEJaguarButton0</key>
+		<string>{250, 112}</string>
 		<key>OEJaguarButtonPound</key>
-		<string>{0, 0}</string>
+		<string>{298, 112}</string>
 	</dict>
 </dict>
 </plist>

@@ -116,6 +116,7 @@ static class Dev
             case "updates": if (A(1) == "check") _ = Updates.Check(); else _ = Updates.Watch(); break;
             case "selected": Log.Write($"TEST seçili: {w.Library_.Side.Selected switch { GameSystem gs2 => gs2.ShortId, Collection c2 => c2.Name, _ => "yok" }}"); break;
             case "rowat": { var (rs, rp) = (w.Library_.Side.DevRow(A(1)), w.RenderScaling); Log.Write($"TEST satir {A(1)}: {rs.X},{rs.Y} genislik={rs.Width}"); break; }
+            case "unmapped": foreach (var us in Systems.All) { var no = us.Controls.SelectMany(c => c.Groups).SelectMany(g => g).Where(r => r.Key is not null && !SpecialKeys.IsSpecial(r.Key) && (us.ShortId == "wii" ? null : OpenEmu.Input.RetroMap.For(us, r.Key)) is null).Select(r => $"{r.Key}[{r.Label}]").ToList(); if (no.Count > 0 && us.ShortId != "wii") Log.Write($"TEST tabloda yok {us.ShortId}: {string.Join(" ", no)}"); } break;
             case "log": Log.Write("TEST " + Rest(1)); break;
             case "quit": w.Close(); break;
             default: throw new InvalidDataException(line);

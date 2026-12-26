@@ -93,9 +93,9 @@ public sealed class GameSession
     public uint WiiRemote { get => Settings.Get("wiiRemote", 3u << 8 | 1); private set => Settings.Set("wiiRemote", value); }
     public const string WiiPointer = "dolphin_ir_mode"; // 1: sağ çubuk, 2: fare
     bool IsWii => System.ShortId == "wii";
-    uint[] Ports() => IsWii ? Enumerable.Range(0, 4).Select(p => p < Math.Max(1, EmuThread.Connected.Count) ? WiiRemote : 0).ToArray() : new uint[] { 1, 1 };
+    uint[] Ports() => CoreInfo.Id == "a5200" ? new uint[] { 257, 1 } : IsWii ? Enumerable.Range(0, 4).Select(p => p < Math.Max(1, EmuThread.Connected.Count) ? WiiRemote : 0).ToArray() : new uint[] { 1, 1 };
     // Oyun kolu yoksa Wii işaretçisini fare yönetir.
-    Dictionary<string, string> Defaults() => IsWii && EmuThread.Connected.Count == 0 ? new() { [WiiPointer] = "2" } : new();
+    Dictionary<string, string> Defaults() => CoreInfo.Id == "virtualjaguar" ? new() { ["virtualjaguar_p1_numpad_to_kb"] = "numbers" } : IsWii && EmuThread.Connected.Count == 0 ? new() { [WiiPointer] = "2" } : new();
     public void SetWiiRemote(uint id) { WiiRemote = id; var ports = Ports(); for (var i = 0; i < ports.Length; i++) { var p = i; Send(ToHost.Port, w => { w.Write(p); w.Write(ports[p]); }); } RebindLater(); }
 
     void Send(ToHost t, Action<BinaryWriter>? body = null) => _ch?.Send((byte)t, body);
@@ -196,7 +196,7 @@ public sealed class GameSession
 
     // Yalnızca otomatik testte (OPENEMU_SCRIPT) okunan ölçümler
     public unsafe long FrameCounter => Closed ? 0 : _in->Frames;
-    internal string BindInfo => string.Join(" ", _binds[0].Select(b => $"{b.Name}→{(b.T.IsAnalog ? $"çubuk{b.T.Stick}{(b.T.Axis == 0 ? "x" : "y")}{(b.T.Sign > 0 ? "+" : "-")}" : b.T.Button)}")) + $" | sol tık→{_wiiA} sağ tık→{_wiiB} | türler: {string.Join(", ", PortTypes.Select(t => $"{t.Name}={t.Id}"))}";
+    internal string BindInfo => string.Join(" ", _binds[0].Select(b => $"{b.Name}→{(b.T.IsAnalog ? $"çubuk{b.T.Stick}{(b.T.Axis == 0 ? "x" : "y")}{(b.T.Sign > 0 ? "+" : "-")}" : b.T.Key > 0 ? "tuş " + Hid.Name(b.T.Key) : b.T.Button)}")) + $" | sol tık→{_wiiA} sağ tık→{_wiiB} | türler: {string.Join(", ", PortTypes.Select(t => $"{t.Name}={t.Id}"))}";
     internal string ColorAt(double x, double y) { lock (_frameGate) return _fw == 0 ? "kare yok" : (_front[(int)(y * (_fh - 1)) * _fw + (int)(x * (_fw - 1))] & 0xFFFFFF).ToString("X6"); }
     internal unsafe double CoreFps => Closed ? 0 : _in->Fps;
     internal unsafe string AudioInfo { get { if (Closed) return "kapalı"; var r = $"{_in->Samples} örnek, tepe {_in->Peak}, aygıt {(_in->AudioOk != 0 ? $"açık {_in->AudioRate} Hz, kuyruk {_in->QueuedMs} ms" : "yok")}"; _in->Peak = 0; return r; } }
@@ -219,7 +219,7 @@ public sealed class GameSession
                 var k = keys.GetValueOrDefault(row.Key!); Pad? p = pads.TryGetValue(row.Key!, out var pv) ? pv : null;
                 if (k == 0 && p is null) continue; if (k != 0) _bound.Add(k);
                 if (SpecialKeys.IsSpecial(row.Key!)) { _special.Add((row.Key!, pl, k, p)); continue; }
-                if ((IsWii && row.Key!.Contains("Button") ? RetroMap.Wii(WiiRemote, row.Key) : RetroMap.For(System, row.Key!) ?? ByLabel(row.Label)) is { } t) list.Add(new Bind { Name = row.Key!, T = t, Key = k, Pad = p });
+                if ((IsWii && row.Key!.Contains("Button") ? RetroMap.Wii(WiiRemote, row.Key) : RetroMap.ForCore(CoreInfo.Id, System, row.Key!) ?? RetroMap.For(System, row.Key!) ?? ByLabel(row.Label)) is { } t) list.Add(new Bind { Name = row.Key!, T = t, Key = k, Pad = p });
             }
         }
     }
@@ -228,20 +228,22 @@ public sealed class GameSession
     Target? ByLabel(string label)
     {
         if (_labels.TryGetValue(label, out var exact)) return new Target(exact);
+        // "1", "Fire 1" düğmesi değil sayı takımının 1'idir.
+        if (label.Length == 1 && char.IsDigit(label[0])) return null;
         foreach (var (text, id) in _labels) if (text.EndsWith(" " + label, StringComparison.OrdinalIgnoreCase)) return new Target(id);
         return null;
     }
 
     internal unsafe void ReadInput()
     {
-        var padsOn = _focused || Settings.BackgroundControllers;
+        var padsOn = _focused || Settings.BackgroundControllers; var typed = stackalloc byte[32]; new Span<byte>(typed, 32).Clear();
         for (var p = 0; p < 8; p++)
         {
             int mask = 0; float lx = 0, ly = 0, rx = 0, ry = 0;
             foreach (var b in _binds[p])
             {
                 var v = Math.Max(EmuThread.Key(b.Key) ? 1f : 0f, padsOn && b.Pad is { } pad ? EmuThread.PadValue(p + 1, pad) : 0f);
-                if (v <= 0) continue;
+                if (v <= 0) continue; if (b.T.Key > 0) { if (v >= _threshold) typed[b.T.Key >> 3] |= (byte)(1 << (b.T.Key & 7)); continue; }
                 if (!b.T.IsAnalog) { if (v >= _threshold) mask |= 1 << b.T.Button; }
                 else if (b.T.Stick == 0) { if (b.T.Axis == 0) lx += v * b.T.Sign; else ly += v * b.T.Sign; }
                 else { if (b.T.Axis == 0) rx += v * b.T.Sign; else ry += v * b.T.Sign; }
@@ -252,7 +254,7 @@ public sealed class GameSession
         }
         if (System.UsesMouse) { var (dx, dy) = MouseLock.Poll(); if (!Paused) { _in->MouseX += dx; _in->MouseY += dy; } }
         // Bilgisayarlarda kontrole atanmamış her tuş oyunun klavyesine gider.
-        if (System.IsComputer) for (var i = 0; i < 32; i++) { var bits = 0; for (var b = 0; b < 8; b++) if (EmuThread.Key(i * 8 + b) && !_bound.Contains(i * 8 + b)) bits |= 1 << b; _in->Keys[i] = (byte)bits; }
+        for (var i = 0; i < 32; i++) { int bits = typed[i]; if (System.IsComputer) for (var b = 0; b < 8; b++) if (EmuThread.Key(i * 8 + b) && !_bound.Contains(i * 8 + b)) bits |= 1 << b; _in->Keys[i] = (byte)bits; }
         foreach (var g in _special.GroupBy(s => s.Name))
         {
             var down = g.Any(s => EmuThread.Key(s.Key) || padsOn && s.Pad is { } pad && EmuThread.PadValue(s.Player, pad) >= _threshold);

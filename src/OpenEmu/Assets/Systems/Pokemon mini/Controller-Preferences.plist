@@ -8,26 +8,26 @@
 	<string>controller_pokemonmini_mask</string>
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
-		<key>OEPMButtonMenu</key>
-		<string>{96, 261}</string>
-		<key>OEPMButtonA</key>
-		<string>{96, 226}</string>
-		<key>OEPMButtonB</key>
-		<string>{78, 243}</string>
-		<key>OEPMButtonC</key>
-		<string>{118, 243}</string>
 		<key>OEPMButtonUp</key>
-		<string>{123, 185}</string>
+		<string>{166, 190}</string>
 		<key>OEPMButtonDown</key>
-		<string>{123, 161}</string>
+		<string>{166, 134}</string>
 		<key>OEPMButtonLeft</key>
-		<string>{424, 250}</string>
+		<string>{138, 162}</string>
 		<key>OEPMButtonRight</key>
-		<string>{387, 236}</string>
+		<string>{194, 162}</string>
+		<key>OEPMButtonMenu</key>
+		<string>{250, 212}</string>
 		<key>OEPMButtonPower</key>
-		<string>{81, 325}</string>
+		<string>{372, 120}</string>
 		<key>OEPMButtonShake</key>
-		<string>{419, 325}</string>
+		<string>{250, 314}</string>
+		<key>OEPMButtonA</key>
+		<string>{330, 184}</string>
+		<key>OEPMButtonB</key>
+		<string>{294, 134}</string>
+		<key>OEPMButtonC</key>
+		<string>{331, 433}</string>
 	</dict>
 </dict>
 </plist>

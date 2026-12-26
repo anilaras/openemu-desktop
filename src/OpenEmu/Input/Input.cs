@@ -141,8 +141,8 @@ public static class Bindings
     }
 }
 
-/// <summary>Libretro hedefi: joypad düğmesi ya da analog eksen yönü.</summary>
-public readonly record struct Target(int Button, int Stick = -1, int Axis = 0, int Sign = 0)
+/// <summary>Libretro hedefi: joypad düğmesi, analog eksen yönü ya da çekirdeğin klavyeden okuduğu tuş (HID kodu).</summary>
+public readonly record struct Target(int Button, int Stick = -1, int Axis = 0, int Sign = 0, int Key = 0)
 {
     public bool IsAnalog => Stick >= 0;
 }
@@ -171,16 +171,32 @@ public static class RetroMap
         ["vb"] = "LeftUp:U LeftDown:D LeftLeft:L LeftRight:R RightUp:RS- RightDown:RS+ RightLeft:RL RightRight:RR A:A B:B L:L1 R:R1",
         ["ws"] = "X1:U X2:R X3:D X4:L A:A B:B Sound:SEL Y1:RS- Y2:RR Y3:RS+ Y4:RL", ["ngp"] = "A:B B:A Option:ST", ["lynx"] = "A:A B:B Option1:L1 Option2:R1",
         ["2600"] = "Fire1:B Reset:ST LeftDiffA:L1 LeftDiffB:L2 RightDiffA:R1 RightDiffB:R2 TVTypeColor:L3 TVTypeBlackAndWhite:R3",
-        ["7800"] = "Fire1:B Fire2:A Reset:X Pause:ST LeftDiff:L1 RightDiff:R1", ["5200"] = "Fire1:B Fire2:A Pause:SEL", ["atari8bit"] = "Fire:B",
+        ["7800"] = "Fire1:B Fire2:A Reset:X Pause:ST LeftDiff:L1 RightDiff:R1", ["5200"] = "Fire1:B Fire2:A Pause:SEL", ["atari8bit"] = "Fire:B OEA8JoystickUp:U OEA8JoystickDown:D OEA8JoystickLeft:L OEA8JoystickRight:R",
         ["colecovision"] = "LeftAction:B RightAction:A", ["intellivision"] = "TopAction:Y BottomLeftAction:B BottomRightAction:A",
         ["vectrex"] = "1:A 2:B 3:X 4:Y", ["odyssey2"] = "Action:B", ["jaguar"] = "A:A B:B C:Y Pause:ST Option:SEL",
         ["3do"] = "A:Y B:B C:A L:L1 R:R1 P:ST X:SEL", ["gc"] = "A:A B:B X:X Y:Y L:L2 R:R2 Z:R1", ["dc"] = "A:B B:A X:Y Y:X AnalogL:L2 AnalogR:R2",
         ["arcade"] = "1:B 2:A 3:Y 4:X 5:L1 6:R1 P1Start:ST InsertCoin:SEL Service:L3 UIConfigure:R3",
-        ["pokemonmini"] = "A:A B:B C:R1 Power:SEL Menu:ST Shake:L1", ["vmu"] = "A:A B:B Sleep:SEL Mode:ST", ["msx"] = "1:A 2:B", ["c64"] = "Fire:B Jump:A",
+        ["pokemonmini"] = "A:A B:B C:R1 Power:SEL Menu:ST Shake:L1", ["vmu"] = "A:A B:B Sleep:SEL Mode:ST", ["msx"] = "A:A B:B", ["c64"] = "Fire:B Jump:A OEC64JoystickUp:U OEC64JoystickDown:D OEC64JoystickLeft:L OEC64JoystickRight:R",
 
         ["3ds"] = "A:A B:B X:X Y:Y L:L1 R:R1 ZL:L2 ZR:R2 Home:L3", ["dos"] = "A:A B:B X:X Y:Y L1:L1 R1:R1 L2:L2 R2:R2 L3:L3",
         ["amiga"] = "Fire1:B Fire2:A Green:Y Yellow:X Rewind:L1 Forward:R1 Play:ST",
     };
+    // Aynı konsolun çekirdekleri özellikle sayı takımını farklı yerlerden okur (çekirdeklerin kendi kaynaklarından). K: klavye tuşu.
+    const string Digits = "1:K30 2:K31 3:K32 4:K33 5:K34 6:K35 7:K36 8:K37 9:K38 0:K39 ";
+    static readonly Dictionary<string, string> CoreTable = new()
+    {
+        ["a5200/5200"] = "Fire1:A Fire2:B 1:R2 2:RS- 3:L2 4:RL 5:R3 6:RR 7:L3 8:RS+ 9:L1 0:R1 Asterisk:Y Pound:X", // kapı türü 257 (GameSession.Ports)
+        ["atari800/5200"] = Digits, ["virtualjaguar/jaguar"] = Digits + "Asterisk:K45 Pound:K46", ["vice_x64/c64"] = "OEC64SwapJoysticks:K228",
+        ["gearcoleco/colecovision"] = "1:Y 2:X 3:L1 4:R1 5:L2 6:R2 7:L3 8:R3 9:LS+ 0:LR Asterisk:ST Pound:SEL",
+        ["freeintv/intellivision"] = Digits + "Clear:K47 Enter:K48 BottomLeftAction:A BottomRightAction:B",
+    };
+    public static Target? ForCore(string core, GameSystem s, string control)
+    {
+        if (!CoreTable.TryGetValue($"{core}/{s.ShortId}", out var t)) return null; var suffix = Suffix(control);
+        foreach (var p in t.Split(' ', StringSplitOptions.RemoveEmptyEntries)) { var kv = p.Split(':'); if (kv[0] == suffix) return Parse(kv[1]); }
+        return null;
+    }
+
     static readonly Dictionary<string, Dictionary<string, Target>> Cache = new();
 
     static string Suffix(string control)
@@ -194,7 +210,8 @@ public static class RetroMap
 
     static Target? Parse(string t) => t switch
     {
-        "RS-" => new(-1, 1, 1, -1), "RS+" => new(-1, 1, 1, 1), "RL" => new(-1, 1, 0, -1), "RR" => new(-1, 1, 0, 1),
+        "RS-" => new(-1, 1, 1, -1), "RS+" => new(-1, 1, 1, 1), "RL" => new(-1, 1, 0, -1), "RR" => new(-1, 1, 0, 1), "LS+" => new(-1, 0, 1, 1), "LR" => new(-1, 0, 0, 1),
+        ['K', .. var k] when int.TryParse(k, out var u) => new(-1, Key: u),
         _ => Ids.TryGetValue(t, out var id) ? new Target(id) : null
     };
 

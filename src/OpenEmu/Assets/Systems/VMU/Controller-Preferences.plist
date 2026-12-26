@@ -9,21 +9,21 @@
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
 		<key>OEVMUButtonUp</key>
-		<string>{0, 0}</string>
+		<string>{204, 202}</string>
 		<key>OEVMUButtonDown</key>
-		<string>{0, 0}</string>
+		<string>{204, 150}</string>
 		<key>OEVMUButtonLeft</key>
-		<string>{0, 0}</string>
+		<string>{178, 176}</string>
 		<key>OEVMUButtonRight</key>
-		<string>{0, 0}</string>
-		<key>OEVMUButtonA</key>
-		<string>{0, 0}</string>
-		<key>OEVMUButtonB</key>
-		<string>{0, 0}</string>
+		<string>{230, 176}</string>
 		<key>OEVMUButtonSleep</key>
-		<string>{0, 0}</string>
+		<string>{224, 102}</string>
 		<key>OEVMUButtonMode</key>
-		<string>{0, 0}</string>
+		<string>{276, 102}</string>
+		<key>OEVMUButtonA</key>
+		<string>{320, 154}</string>
+		<key>OEVMUButtonB</key>
+		<string>{302, 200}</string>
 	</dict>
 </dict>
 </plist>

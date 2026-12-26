@@ -1,0 +1,104 @@
+# OpenEmu'nun cizmedigi kontrol resimleri: klasor;resim;tus;x,y (SVG);yaricap. build.ps1 okur.
+Arcade;controller_arcade;OEArcadeButtonUp;122,186;16
+Arcade;controller_arcade;OEArcadeButtonDown;122,230;16
+Arcade;controller_arcade;OEArcadeButtonLeft;100,208;16
+Arcade;controller_arcade;OEArcadeButtonRight;144,208;16
+Arcade;controller_arcade;OEArcadeButton1;256,288;27
+Arcade;controller_arcade;OEArcadeButton2;326,270;27
+Arcade;controller_arcade;OEArcadeButton3;396,270;27
+Arcade;controller_arcade;OEArcadeButton4;262,358;27
+Arcade;controller_arcade;OEArcadeButton5;334,342;27
+Arcade;controller_arcade;OEArcadeButton6;406,342;27
+Arcade;controller_arcade;OEArcadeButtonP1Start;268,190;15
+Arcade;controller_arcade;OEArcadeButtonInsertCoin;330,190;15
+Arcade;controller_arcade;OEArcadeButtonService;392,190;13
+Atari 8-bit;controller_atari8bit;OEA8JoystickUp;262,254;20
+Atari 8-bit;controller_atari8bit;OEA8JoystickDown;262,354;20
+Atari 8-bit;controller_atari8bit;OEA8JoystickLeft;212,304;20
+Atari 8-bit;controller_atari8bit;OEA8JoystickRight;312,304;20
+Atari 8-bit;controller_atari8bit;OEA8ButtonFire;158,200;21
+Commodore 64;controller_computer;OEC64JoystickUp;250,186;16
+Commodore 64;controller_computer;OEC64JoystickDown;250,234;16
+Commodore 64;controller_computer;OEC64JoystickLeft;226,210;16
+Commodore 64;controller_computer;OEC64JoystickRight;274,210;16
+Commodore 64;controller_computer;OEC64ButtonFire;250,126;20
+Commodore 64;controller_computer;OEC64ButtonJump;292,191;14
+Commodore 64;controller_computer;OEC64SwapJoysticks;346,382;22
+Jaguar;controller_jaguar;OEJaguarButtonUp;112,152;15
+Jaguar;controller_jaguar;OEJaguarButtonDown;112,204;15
+Jaguar;controller_jaguar;OEJaguarButtonLeft;86,178;15
+Jaguar;controller_jaguar;OEJaguarButtonRight;138,178;15
+Jaguar;controller_jaguar;OEJaguarButtonPause;222,160;16
+Jaguar;controller_jaguar;OEJaguarButtonOption;278,160;16
+Jaguar;controller_jaguar;OEJaguarButtonA;418,154;20
+Jaguar;controller_jaguar;OEJaguarButtonB;374,184;20
+Jaguar;controller_jaguar;OEJaguarButtonC;330,214;20
+Jaguar;controller_jaguar;OEJaguarButton1;202,256;18
+Jaguar;controller_jaguar;OEJaguarButton2;250,256;18
+Jaguar;controller_jaguar;OEJaguarButton3;298,256;18
+Jaguar;controller_jaguar;OEJaguarButton4;202,300;18
+Jaguar;controller_jaguar;OEJaguarButton5;250,300;18
+Jaguar;controller_jaguar;OEJaguarButton6;298,300;18
+Jaguar;controller_jaguar;OEJaguarButton7;202,344;18
+Jaguar;controller_jaguar;OEJaguarButton8;250,344;18
+Jaguar;controller_jaguar;OEJaguarButton9;298,344;18
+Jaguar;controller_jaguar;OEJaguarButtonAsterisk;202,388;18
+Jaguar;controller_jaguar;OEJaguarButton0;250,388;18
+Jaguar;controller_jaguar;OEJaguarButtonPound;298,388;18
+MSX;controller_msx;OEMSXButtonUp;126,231;16
+MSX;controller_msx;OEMSXButtonDown;126,289;16
+MSX;controller_msx;OEMSXButtonLeft;97,260;16
+MSX;controller_msx;OEMSXButtonRight;155,260;16
+MSX;controller_msx;OEMSXButtonA;396,252;30
+MSX;controller_msx;OEMSXButtonB;320,268;30
+PlayStation 2;controller_ps2;OEPS2ButtonUp;112,189;15
+PlayStation 2;controller_ps2;OEPS2ButtonRight;139,216;15
+PlayStation 2;controller_ps2;OEPS2ButtonDown;112,243;15
+PlayStation 2;controller_ps2;OEPS2ButtonLeft;85,216;15
+PlayStation 2;controller_ps2;OEPS2LeftAnalogUp;184,270;9
+PlayStation 2;controller_ps2;OEPS2LeftAnalogDown;184,314;9
+PlayStation 2;controller_ps2;OEPS2LeftAnalogLeft;162,292;9
+PlayStation 2;controller_ps2;OEPS2LeftAnalogRight;206,292;9
+PlayStation 2;controller_ps2;OEPS2RightAnalogUp;316,270;9
+PlayStation 2;controller_ps2;OEPS2RightAnalogDown;316,314;9
+PlayStation 2;controller_ps2;OEPS2RightAnalogLeft;294,292;9
+PlayStation 2;controller_ps2;OEPS2RightAnalogRight;338,292;9
+PlayStation 2;controller_ps2;OEPS2ButtonL3;184,292;12
+PlayStation 2;controller_ps2;OEPS2ButtonR3;316,292;12
+PlayStation 2;controller_ps2;OEPS2ButtonAnalogMode;250,246;10
+PlayStation 2;controller_ps2;OEPS2ButtonTriangle;388,183;18
+PlayStation 2;controller_ps2;OEPS2ButtonCircle;421,216;18
+PlayStation 2;controller_ps2;OEPS2ButtonCross;388,249;18
+PlayStation 2;controller_ps2;OEPS2ButtonSquare;355,216;18
+PlayStation 2;controller_ps2;OEPS2ButtonL1;112,128;18
+PlayStation 2;controller_ps2;OEPS2ButtonL2;112,98;16
+PlayStation 2;controller_ps2;OEPS2ButtonR1;388,128;18
+PlayStation 2;controller_ps2;OEPS2ButtonR2;388,98;16
+PlayStation 2;controller_ps2;OEPS2ButtonStart;284,206;15
+PlayStation 2;controller_ps2;OEPS2ButtonSelect;214,206;15
+Pokemon mini;controller_pokemonmini;OEPMButtonUp;166,310;15
+Pokemon mini;controller_pokemonmini;OEPMButtonDown;166,366;15
+Pokemon mini;controller_pokemonmini;OEPMButtonLeft;138,338;15
+Pokemon mini;controller_pokemonmini;OEPMButtonRight;194,338;15
+Pokemon mini;controller_pokemonmini;OEPMButtonMenu;250,288;18
+Pokemon mini;controller_pokemonmini;OEPMButtonPower;372,380;12
+Pokemon mini;controller_pokemonmini;OEPMButtonShake;250,186;40
+Pokemon mini;controller_pokemonmini;OEPMButtonA;330,316;26
+Pokemon mini;controller_pokemonmini;OEPMButtonB;294,366;20
+Pokemon mini;controller_pokemonmini;OEPMButtonC;331,67;15
+Supervision;controller_sv;OESVButtonUp;182,291;14
+Supervision;controller_sv;OESVButtonDown;182,341;14
+Supervision;controller_sv;OESVButtonLeft;157,316;14
+Supervision;controller_sv;OESVButtonRight;207,316;14
+Supervision;controller_sv;OESVButtonStart;270,386;16
+Supervision;controller_sv;OESVButtonSelect;212,386;16
+Supervision;controller_sv;OESVButtonA;334,304;21
+Supervision;controller_sv;OESVButtonB;286,328;21
+VMU;controller_vmu;OEVMUButtonUp;204,298;15
+VMU;controller_vmu;OEVMUButtonDown;204,350;15
+VMU;controller_vmu;OEVMUButtonLeft;178,324;15
+VMU;controller_vmu;OEVMUButtonRight;230,324;15
+VMU;controller_vmu;OEVMUButtonSleep;224,398;12
+VMU;controller_vmu;OEVMUButtonMode;276,398;12
+VMU;controller_vmu;OEVMUButtonA;320,346;18
+VMU;controller_vmu;OEVMUButtonB;302,300;18

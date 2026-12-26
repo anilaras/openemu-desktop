@@ -9,19 +9,19 @@
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
 		<key>OEC64JoystickUp</key>
-		<string>{0, 0}</string>
+		<string>{250, 314}</string>
 		<key>OEC64JoystickDown</key>
-		<string>{0, 0}</string>
+		<string>{250, 266}</string>
 		<key>OEC64JoystickLeft</key>
-		<string>{0, 0}</string>
+		<string>{226, 290}</string>
 		<key>OEC64JoystickRight</key>
-		<string>{0, 0}</string>
+		<string>{274, 290}</string>
 		<key>OEC64ButtonFire</key>
-		<string>{0, 0}</string>
+		<string>{250, 374}</string>
 		<key>OEC64ButtonJump</key>
-		<string>{0, 0}</string>
+		<string>{292, 309}</string>
 		<key>OEC64SwapJoysticks</key>
-		<string>{0, 0}</string>
+		<string>{346, 118}</string>
 	</dict>
 </dict>
 </plist>

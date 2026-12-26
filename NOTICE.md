@@ -13,7 +13,8 @@ so the licence in this repository should not be read as granting rights to those
 
 If you own any of this material and want it changed or removed, please open an issue.
 
-The Wii, Nintendo 3DS, DOS and Amiga artwork in `tools/new-systems` was drawn for this port.
+The artwork in `tools/new-systems` was drawn for this port: Wii, Nintendo 3DS, DOS and Amiga, the controller pictures for Arcade, Atari 8-bit,
+Commodore 64, Jaguar, MSX, PlayStation 2, Pokémon mini, Supervision and VMU, and the icons for Dreamcast, PlayStation 2 and Supervision.
 
 ## Libraries in the packages
 

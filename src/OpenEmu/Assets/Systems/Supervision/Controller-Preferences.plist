@@ -9,21 +9,21 @@
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
 		<key>OESVButtonUp</key>
-		<string>{178, 172}</string>
+		<string>{182, 209}</string>
 		<key>OESVButtonDown</key>
-		<string>{178, 134}</string>
+		<string>{182, 159}</string>
 		<key>OESVButtonLeft</key>
-		<string>{156, 153}</string>
+		<string>{157, 184}</string>
 		<key>OESVButtonRight</key>
-		<string>{197, 154}</string>
+		<string>{207, 184}</string>
 		<key>OESVButtonStart</key>
-		<string>{258, 94}</string>
+		<string>{270, 114}</string>
 		<key>OESVButtonSelect</key>
-		<string>{217, 94}</string>
+		<string>{212, 114}</string>
 		<key>OESVButtonA</key>
-		<string>{340, 166}</string>
+		<string>{334, 196}</string>
 		<key>OESVButtonB</key>
-		<string>{300, 149}</string>
+		<string>{286, 172}</string>
 	</dict>
 </dict>
 </plist>

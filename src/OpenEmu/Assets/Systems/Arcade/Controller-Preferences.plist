@@ -9,31 +9,31 @@
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
 		<key>OEArcadeButtonUp</key>
-		<string>{0, 0}</string>
+		<string>{122, 314}</string>
 		<key>OEArcadeButtonDown</key>
-		<string>{0, 0}</string>
+		<string>{122, 270}</string>
 		<key>OEArcadeButtonLeft</key>
-		<string>{0, 0}</string>
+		<string>{100, 292}</string>
 		<key>OEArcadeButtonRight</key>
-		<string>{0, 0}</string>
-		<key>OEArcadeButtonP1Start</key>
-		<string>{0, 0}</string>
-		<key>OEArcadeButtonInsertCoin</key>
-		<string>{0, 0}</string>
-		<key>OEArcadeButtonService</key>
-		<string>{0, 0}</string>
-		<key>OEArcadeButton5</key>
-		<string>{0, 0}</string>
-		<key>OEArcadeButton4</key>
-		<string>{0, 0}</string>
-		<key>OEArcadeButton2</key>
-		<string>{0, 0}</string>
+		<string>{144, 292}</string>
 		<key>OEArcadeButton1</key>
-		<string>{0, 0}</string>
+		<string>{256, 212}</string>
+		<key>OEArcadeButton2</key>
+		<string>{326, 230}</string>
 		<key>OEArcadeButton3</key>
-		<string>{0, 0}</string>
+		<string>{396, 230}</string>
+		<key>OEArcadeButton4</key>
+		<string>{262, 142}</string>
+		<key>OEArcadeButton5</key>
+		<string>{334, 158}</string>
 		<key>OEArcadeButton6</key>
-		<string>{0, 0}</string>
+		<string>{406, 158}</string>
+		<key>OEArcadeButtonP1Start</key>
+		<string>{268, 310}</string>
+		<key>OEArcadeButtonInsertCoin</key>
+		<string>{330, 310}</string>
+		<key>OEArcadeButtonService</key>
+		<string>{392, 310}</string>
 	</dict>
 </dict>
 </plist>

@@ -9,15 +9,15 @@
 	<key>OEControllerKeyPositionKey</key>
 	<dict>
 		<key>OEA8JoystickUp</key>
-		<string>{0, 0}</string>
+		<string>{262, 246}</string>
 		<key>OEA8JoystickDown</key>
-		<string>{0, 0}</string>
+		<string>{262, 146}</string>
 		<key>OEA8JoystickLeft</key>
-		<string>{0, 0}</string>
+		<string>{212, 196}</string>
 		<key>OEA8JoystickRight</key>
-		<string>{0, 0}</string>
+		<string>{312, 196}</string>
 		<key>OEA8ButtonFire</key>
-		<string>{0, 0}</string>
+		<string>{158, 300}</string>
 	</dict>
 </dict>
 </plist>

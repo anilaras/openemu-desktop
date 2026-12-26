@@ -87,3 +87,15 @@ if (-not $NoArt) {
         $i.Dispose(); $o.Save("$dir\${n}_library@2x.png"); $o.Dispose(); Resize-Png "$dir\${n}_library@2x.png" "$dir\${n}_library.png" 16; "$n simgesi"
     }
 }
+
+# OpenEmu'nun bos biraktigi kontrol resimleri (controllers.txt). build-assets.ps1 yeniden calistirilirsa bu betik de calistirilmalidir.
+Get-Content "$PSScriptRoot\controllers.txt" | Where-Object { $_ -and $_[0] -ne '#' } | ForEach-Object { $p = $_ -split ';'; [pscustomobject]@{ Folder = $p[0]; Img = $p[1]; Key = $p[2]; X = [int]($p[3] -split ',')[0]; Y = [int]($p[3] -split ',')[1]; R = $p[4] } } | Group-Object Folder | ForEach-Object {
+    $dir = "$dest\$($_.Name)"; if (-not (Test-Path $dir)) { throw "klasor yok: $dir" }; $img = $_.Group[0].Img; $pos = ''; $mask = ''
+    foreach ($k in $_.Group) { $pos += "`t`t<key>$($k.Key)</key>`n`t`t<string>{$($k.X), $(500 - $k.Y)}</string>`n"; $mask += "<circle cx='$($k.X)' cy='$($k.Y)' r='$($k.R)'/>" }
+    Write-Plist "$dir\Controller-Preferences.plist" "`t<key>OEControllerImageKey</key>`n`t<string>$img</string>`n`t<key>OEControllerImageMaskKey</key>`n`t<string>${img}_mask</string>`n`t<key>OEControllerKeyPositionKey</key>`n`t<dict>`n$pos`t</dict>`n"
+    if (-not $NoArt) {
+        Render-Svg ([IO.File]::ReadAllText("$PSScriptRoot\$img.svg")) "$dir\$img@2x.png" 1000; Resize-Png "$dir\$img@2x.png" "$dir\$img.png" 500
+        Render-Svg "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 500 500' width='1000' height='1000'>$mask</svg>" "$dir\${img}_mask@2x.png" 1000; Resize-Png "$dir\${img}_mask@2x.png" "$dir\${img}_mask.png" 500
+    }
+    "$($_.Name): $($_.Count) tus"
+}
