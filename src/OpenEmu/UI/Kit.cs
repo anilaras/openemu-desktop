@@ -242,9 +242,25 @@ public static class M
         }
         foreach (var i in items) m.Items.Add(i);
         Watch(m); if (closed is not null) m.Closed += (_, _) => closed();
-        m.Open(owner); Last = m;
+        Track(m, owner); m.Open(owner); Last = m;
         return m;
     }
+
+    static ContextMenu? _open; static bool _hooked;
+    /// <summary>
+    /// Aynı anda tek menü açık kalır ve uygulamanın herhangi bir penceresine basınca kapanır. Avalonia 11.3 (Popup.PointerPressedDismissOverlay)
+    /// menü açıkken dışarı yapılan sağ tıklamayı önce alttaki denetime iletir, yeni menü açılır; ardından eskisini kapatırken ortak "dışarı
+    /// tıklama" katmanını da gizler. Yeni menü sahipsiz kalıp ekranda birikiyordu. Burada eski menü, tıklama iletilmeden önce kapatılır.
+    /// </summary>
+    public static void Track(ContextMenu m, Control owner)
+    {
+        CloseOpen(); _open = m; m.Closed += (_, _) => { if (_open == m) _open = null; };
+        if (TopLevel.GetTopLevel(owner) is Window w) { void Gone(object? s, EventArgs e) { if (_open == m) m.Close(); } w.Deactivated += Gone; w.Closed += Gone; m.Closed += (_, _) => { w.Deactivated -= Gone; w.Closed -= Gone; }; }
+        if (_hooked) return; _hooked = true;
+        // Menünün kendisi ve alt menüleri ayrı üst düzey yüzeylerdir (Window değil); oralara basmak kapatmaz.
+        InputElement.PointerPressedEvent.AddClassHandler<Window>((_, _) => CloseOpen(), Avalonia.Interactivity.RoutingStrategies.Tunnel, true);
+    }
+    static void CloseOpen() { var m = _open; _open = null; m?.Close(); }
 }
 
 /// <summary>macOS tarzı düğme.</summary>

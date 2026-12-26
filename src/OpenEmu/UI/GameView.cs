@@ -243,7 +243,7 @@ public sealed class Hud : Control
         else if (_down is B.Save or B.Options)
         {
             var opt = _down == B.Options; _down = B.None; _menu = true; var dev = opt && Settings.AudioInMenu ? await EmuThread.Ask(EmuThread.AudioDevices) : new(); var r = _hits[opt ? 4 : 3];
-            var m = new ContextMenu { Placement = PlacementMode.Top, PlacementRect = r, PlacementTarget = this }; foreach (var i in opt ? _v.OptionsMenu(dev) : _v.SaveMenu()) m.Items.Add(i); M.Watch(m); m.Closed += (_, _) => { _menu = false; _v.ShowHud(); _v.Focus(); }; m.Open(this);
+            var m = new ContextMenu { Placement = PlacementMode.Top, PlacementRect = r, PlacementTarget = this }; foreach (var i in opt ? _v.OptionsMenu(dev) : _v.SaveMenu()) m.Items.Add(i); M.Watch(m); M.Track(m, this); m.Closed += (_, _) => { _menu = false; _v.ShowHud(); _v.Focus(); }; m.Open(this);
         }
     }
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
