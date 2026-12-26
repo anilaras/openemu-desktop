@@ -59,17 +59,19 @@ $$('.lang button').forEach(b => b.addEventListener('click', () => { setLang(b.da
 // sayılmasın diye yalnızca aşağıdaki adreslerde çalışır.
 const GA = { id: 'G-HE22KPQDFC', hosts: ['anilaras.com.tr', 'www.anilaras.com.tr', 'anilaras.github.io'] };
 if (GA.hosts.includes(location.hostname)) {
-  const bar = document.querySelector('.consent'), path = location.pathname.replace(/[^/]*$/, ''); let loaded = false, choice = null;
+  const bar = document.querySelector('.consent'); let loaded = false, choice = null;
   try { choice = localStorage.getItem('analytics'); } catch {}
   const start = () => {
     window['ga-disable-' + GA.id] = false; if (loaded) return; loaded = true;
     window.dataLayer = window.dataLayer || []; window.gtag = function () { dataLayer.push(arguments); };
-    gtag('js', new Date()); gtag('config', GA.id, { cookie_domain: 'none', cookie_path: path, allow_google_signals: false, allow_ad_personalization_signals: false });
+    gtag('js', new Date()); gtag('config', GA.id, { allow_google_signals: false, allow_ad_personalization_signals: false });
     const s = document.createElement('script'); s.async = true; s.src = 'https://www.googletagmanager.com/gtag/js?id=' + GA.id; document.head.append(s);
   };
   const stop = () => {
     window['ga-disable-' + GA.id] = true;
-    document.cookie.split('; ').map(c => c.split('=')[0]).filter(n => n.startsWith('_ga')).forEach(n => document.cookie = `${n}=; path=${path}; max-age=0`);
+    // Google çerezi alan adının tamamına yazar.
+    document.cookie.split('; ').map(c => c.split('=')[0]).filter(n => n.startsWith('_ga')).forEach(n => ['', '; domain=' + location.hostname.replace(/^www\./, '')].forEach(d => document.cookie = `${n}=; path=/${d}; max-age=0`));
+    if (loaded) location.reload(); // yüklenmiş betik de gitsin
   };
   $$('[data-consent]').forEach(b => b.addEventListener('click', () => { choice = b.dataset.consent; try { localStorage.setItem('analytics', choice); } catch {} bar.hidden = true; choice === 'yes' ? start() : stop(); }));
   document.querySelector('.privacy').hidden = false; document.querySelector('.cookies').addEventListener('click', () => { bar.hidden = false; bar.querySelector('button').focus(); });
