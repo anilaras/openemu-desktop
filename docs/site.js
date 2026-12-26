@@ -1,5 +1,5 @@
 // GitHub deposu ("kullanici/depo"). Boş bırakılırsa kullanici.github.io/depo adresinden kendiliğinden bulunur; özel alan adında elle yazın.
-const REPO = '';
+const REPO = 'anilaras/openemu-desktop';
 
 const SYSTEMS = [
   ['Amiga', 'PUAE'], ['Atari 2600', 'Stella'], ['Atari 5200', 'a5200'], ['Atari 7800', 'ProSystem'], ['Atari Lynx', 'Mednafen Lynx'], ['ColecoVision', 'Gearcoleco'], ['DOS', 'DOSBox Pure'], ['Famicom Disk System', 'Nestopia'],

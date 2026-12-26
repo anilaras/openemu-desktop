@@ -101,8 +101,7 @@ quit
 Yeni sürüm: `tools/publish.ps1` ile paketleri üret, Releases bölümünde bir sürüm aç, `dist/OpenEmu-win-x64.zip` ve
 `dist/OpenEmu-linux-x64.tar.gz` dosyalarını adlarını değiştirmeden ekle. Sitedeki indirme düğmeleri hep son sürümü gösterir.
 
-İndirme ve GitHub bağlantıları `kullanici.github.io/depo` adresinden kendiliğinden bulunur. Özel alan adı kullanırsan
-`docs/site.js` içindeki `REPO` değerini `kullanici/depo` olarak yaz.
+İndirme ve GitHub bağlantıları `docs/site.js` içindeki `REPO` değerinden kurulur; depoyu çatallarsan ya da adını değiştirirsen onu güncelle.
 
 ## Orijinalden farklar
 
