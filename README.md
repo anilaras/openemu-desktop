@@ -1,122 +1,123 @@
 # OpenEmu for Windows & Linux
 
-**[Website](https://anilaras.github.io/openemu-desktop/) · [Download](https://github.com/anilaras/openemu-desktop/releases/latest)**
+**English** · [Türkçe](README.tr.md)
 
-An unofficial, volunteer-made version of [OpenEmu](https://github.com/OpenEmu/OpenEmu) for Windows and Linux: the same library, look and
-controls page, written in C# with Avalonia and running games on [libretro](https://www.libretro.com) cores. It is not affiliated with or
-endorsed by the OpenEmu Team. No games, BIOS files or cores are included. The rest of this page is in Turkish.
+**[Website](https://anilaras.com.tr/openemu-desktop/) · [Download](https://github.com/anilaras/openemu-desktop/releases/latest)**
+
+An unofficial, volunteer-made version of [OpenEmu](https://github.com/OpenEmu/OpenEmu) for Windows and Linux. It is not affiliated with or
+endorsed by the OpenEmu Team.
 
 ![Library](docs/img/grid.png)
 
----
+This app brings the interface of OpenEmu for macOS to Windows and Linux from a single code base: .NET 10 + Avalonia.
+Games run on [libretro](https://www.libretro.com) cores; sound and gamepads go through SDL3.
 
-macOS'teki OpenEmu'nun arayüzünü Windows ve Linux'a taşıyan uygulama. Tek kod tabanı: .NET 10 + Avalonia.
-Oyunlar [libretro](https://www.libretro.com) çekirdekleriyle çalışır; ses ve oyun kolları SDL3 üzerinden gelir.
-
-## Çalıştırma
+## Running it
 
 | | |
 |---|---|
-| Windows | [OpenEmu-win-x64.zip](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-win-x64.zip) dosyasını indir, aç, `OpenEmu.exe`'yi çalıştır. Paket imzalı değildir; Windows uyarı gösterebilir |
-| Linux | [OpenEmu-linux-x64.tar.gz](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-linux-x64.tar.gz) dosyasını indir; `tar xf OpenEmu-linux-x64.tar.gz && sh OpenEmu-linux-x64/install.sh`, sonra uygulama menüsünden OpenEmu |
+| Windows | Download [OpenEmu-win-x64.zip](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-win-x64.zip), unzip it and run `OpenEmu.exe`. The build is not code-signed, so Windows may show a warning |
+| Linux | Download [OpenEmu-linux-x64.tar.gz](https://github.com/anilaras/openemu-desktop/releases/latest/download/OpenEmu-linux-x64.tar.gz); `tar xf OpenEmu-linux-x64.tar.gz && sh OpenEmu-linux-x64/install.sh`, then start OpenEmu from the applications menu |
 
-.NET kurulu olması gerekmez. Oyunları pencereye sürükleyip bırak; gereken çekirdek, oyunu ilk açtığında onayınla
-libretro sunucusundan indirilir (Tercihler → Çekirdekler'den de kurulabilir). BIOS isteyen sistemler için dosyaları
-Tercihler → Sistem Dosyaları sayfasına bırak. Uygulama oyun ya da BIOS içermez.
+.NET does not have to be installed. Drag your games onto the window. The core a game needs is downloaded from the libretro build server, with
+your permission, the first time you play (you can also install it from Preferences → Cores). For systems that need a BIOS, drop the files onto
+Preferences → System Files. The app contains no games and no BIOS files.
 
-3DO, Arcade, Atari 8-bit, Commodore 64, Dreamcast, Jaguar, MSX, PlayStation 2, Pokémon mini, Supervision ve VMU da desteklenir ama macOS'teki
-gibi kapalı gelir; "Konsollar" başlığının yanındaki Düzenle'den açılır.
+3DO, Arcade, Atari 8-bit, Commodore 64, Dreamcast, Jaguar, MSX, PlayStation 2, Pokémon mini, Supervision and VMU are supported too, but are off
+by default as on macOS; turn them on with Edit next to the "Consoles" heading.
 
-Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yoktur) ve açık gelir:
+Wii, Nintendo 3DS, DOS and Amiga were added in this version (the original OpenEmu does not have them) and are on by default:
 
-- **DOS:** oyunun klasörünü ya da zip dosyasını sürükle. Tek bir `.exe`/`.com` bırakırsan kopyalanmaz, bulunduğu yerden çalışır.
-- **Amiga:** Kickstart olmadan yerleşik AROS ile açılır; oyunların çoğu Kickstart ister (Tercihler → Sistem Dosyaları).
-- **3DS:** yalnızca şifresi çözülmüş oyunlar açılır. Dokunmatik ekran faredir.
-- **Wii:** varsayılan kumanda Wii Remote + Nunchuk; oyun menüsünden değiştirilir. Oyun kolu yoksa işaretçi faredir, sol tık A, sağ tık B.
-  Linux'ta Dolphin `libusb` ister (çoğu masaüstünde kuruludur; yoksa `sudo apt install libusb-1.0-0`).
+- **DOS:** drag in the game's folder or zip file. A single `.exe`/`.com` is not copied; it runs from where it is.
+- **Amiga:** starts with the built-in AROS when there is no Kickstart; most games need a Kickstart (Preferences → System Files).
+- **3DS:** only decrypted games open. The mouse is the touch screen.
+- **Wii:** the default controller is Wii Remote + Nunchuk; change it from the in-game menu. Without a gamepad the mouse is the pointer, left
+  click is A and right click is B. On Linux, Dolphin needs `libusb` (most desktops have it; otherwise `sudo apt install libusb-1.0-0`).
 
-## Kısayollar
+## Shortcuts
 
-Orijinal menüyle aynıdır, ⌘ yerine Ctrl kullanılır. Hepsi kenar çubuğunun altındaki dişli menüsünde de yazar.
+The same as the original menu, with Ctrl instead of ⌘. They are all listed in the gear menu below the sidebar as well.
 
-| Kütüphane | |
+| Library | |
 |---|---|
-| Ctrl+1 / Ctrl+2 | Kapak / liste görünümü |
-| Ctrl+3 … Ctrl+6 | Kütüphane, Kayıt Durumları, Ekran Görüntüleri, Homebrew |
-| Ctrl+Enter ya da çift tıklama | Seçili oyunu başlat (Enter yeniden adlandırır) |
-| Ctrl+O / Ctrl+N / Ctrl+F | Oyun aç / yeni koleksiyon / ara |
-| Ctrl+Shift+R, Boşluk | Dosyayı klasöründe göster, ekran görüntüsünü önizle |
+| Ctrl+1 / Ctrl+2 | Cover / list view |
+| Ctrl+3 … Ctrl+6 | Library, Save States, Screenshots, Homebrew |
+| Ctrl+Enter or double click | Start the selected game (Enter renames it) |
+| Ctrl+O / Ctrl+N / Ctrl+F | Open a game / new collection / search |
+| Ctrl+Shift+R, Space | Show the file in its folder, preview a screenshot |
 
-| Oyun | |
+| Game | |
 |---|---|
-| Ctrl+S / Ctrl+L | Hızlı kayıt / hızlı yükleme |
-| Ctrl+T / Ctrl+Shift+T | Ekran görüntüsü (filtreli / çekirdeğin kendi karesi) |
-| Ctrl+P, Ctrl++ / Ctrl+- | Duraklat, ses |
-| Ctrl+Shift+H, F11 | Kontrol çubuğunu gizle, tam ekran |
-| Boşluk / Backspace, F5 / F9 / F12 | Hızlı ileri / geri sarma, hızlı kayıt / yükleme / ekran görüntüsü (değiştirilebilir) |
+| Ctrl+S / Ctrl+L | Quick save / quick load |
+| Ctrl+T / Ctrl+Shift+T | Screenshot (with the filter / the core's own frame) |
+| Ctrl+P, Ctrl++ / Ctrl+- | Pause, volume |
+| Ctrl+Shift+H, F11 | Hide the control bar, full screen |
+| Space / Backspace, F5 / F9 / F12 | Fast forward / rewind, quick save / load / screenshot (can be changed) |
 
-Klavyeli sistemlerde (DOS, Amiga, Commodore 64, MSX, Atari 8-bit) tuşların tümü oyuna gider; oyun kısayolları Ctrl yerine **Ctrl+Shift** ile çalışır
-(ör. hızlı kayıt Ctrl+Shift+S). F5, F9, F12, Boşluk ve Backspace kısayolları bu sistemlerde kapalıdır. DOS ve Amiga'da oyun görüntüsüne
-tıklayınca fare oyuna kilitlenir, **Ctrl+F10** bırakır (dişli menüsünden kapatılabilir).
+On systems with a keyboard (DOS, Amiga, Commodore 64, MSX, Atari 8-bit) every key goes to the game, and the game shortcuts use **Ctrl+Shift**
+instead of Ctrl (quick save is Ctrl+Shift+S, for example). The F5, F9, F12, Space and Backspace shortcuts are off on these systems. On DOS and
+Amiga, clicking the picture locks the mouse to the game and **Ctrl+F10** releases it (you can turn this off in the gear menu).
 
-Menülerde Alt'a basılı tutunca "Yükle" yerine "Sil" çıkar. Tercihler penceresinde ↑↑↓↓←→←→BA gizli "Secrets" sayfasını açar.
+Hold Alt in menus to get "Delete" instead of "Load". In the Preferences window, ↑↑↓↓←→←→BA opens the hidden "Secrets" page.
 
-## Dosyalar nerede?
+## Where are my files?
 
-Windows'ta `%APPDATA%\OpenEmu`, Linux'ta `~/.local/share/openemu`. Başka bir klasör için `OPENEMU_HOME` ortam değişkenini ver.
-Sorun olursa aynı klasördeki `openemu.log` dosyasına bak.
+`%APPDATA%\OpenEmu` on Windows and `~/.local/share/openemu` on Linux. Set the `OPENEMU_HOME` environment variable to use another folder.
+If something goes wrong, look at `openemu.log` in the same folder.
 
-## Geliştirme
+## Development
 
 ```powershell
-dotnet run --project src\OpenEmu          # geliştirme sürümü
-powershell -File tools\publish.ps1        # dist\ altına iki platformun paketleri
+dotnet run --project src\OpenEmu          # development build
+powershell -File tools\publish.ps1        # packages for both platforms in dist\
 ```
 
-- `src/OpenEmu/Core`: kütüphane (SQLite), içe aktarma, sistem tanımları, çeviriler, çekirdek/BIOS/oyun bilgisi
-- `src/OpenEmu/Emulation`: libretro katmanı, OpenGL bağlamı, ses, oyun oturumu. Çekirdek ayrı bir yardımcı süreçte çalışır (`CoreHost.cs`; aynı exe,
-  `--core-host` ile açılır); arayüzle boru ve paylaşılan bellek üzerinden konuşur (`Ipc.cs`). Çekirdek çökerse yalnızca oyun kapanır
-- `src/OpenEmu/Input`: tuş atamaları
-- `src/OpenEmu/UI`: arayüz (XAML yok; denetimler kendini çizer)
-- `tools/build-assets.ps1`: orijinal uygulamadan görselleri, sistem tanımlarını ve çevirileri çıkarır
-- `tools/new-systems`: OpenEmu'da olmayan sistemlerin çizimleri (SVG) ve bunlardan sistem klasörlerini üreten `build.ps1`
+- `src/OpenEmu/Core`: library (SQLite), importing, system definitions, translations, core/BIOS/game information
+- `src/OpenEmu/Emulation`: libretro layer, OpenGL context, sound, game session. The core runs in a separate helper process (`CoreHost.cs`; the
+  same executable started with `--core-host`) and talks to the interface over a pipe and shared memory (`Ipc.cs`). If a core crashes, only the game closes
+- `src/OpenEmu/Input`: key and gamepad bindings
+- `src/OpenEmu/UI`: the interface (no XAML; controls draw themselves)
+- `tools/build-assets.ps1`: extracts the images, system definitions and translations from the original app
+- `tools/new-systems`: artwork (SVG) for the systems OpenEmu does not have, and `build.ps1`, which makes the system folders from it
 
-### Test
+Code comments and log messages are in Turkish.
 
-`tools/testcore` altındaki iki küçük çekirdek, ROM olmadan görüntü/ses/girdi/kayıt (`testcore.c`) ve OpenGL (`testcore_gl.c`)
-yollarını sınar. `OPENEMU_SCRIPT` ile verilen dosyadaki komutlar açılışta sırayla çalıştırılır (`src/OpenEmu/UI/Dev.cs`), örneğin:
+### Tests
+
+The two small cores in `tools/testcore` exercise video, sound, input and saving (`testcore.c`) and OpenGL (`testcore_gl.c`) without a ROM.
+Commands in the file named by `OPENEMU_SCRIPT` run in order at startup (`src/OpenEmu/UI/Dev.cs`), for example:
 
 ```
 system nes
 play Contra
 wait 1000
-shot C:\temp\oyun.png Contra
+shot C:\temp\game.png Contra
 quit
 ```
 
-## Web sitesi
+## Website
 
-`docs/` klasörü derleme gerektirmeyen bir sitedir (İngilizce ve Türkçe); GitHub Pages onu `main` dalından yayınlar.
+The `docs/` folder is a site that needs no build step (English and Turkish); GitHub Pages serves it from the `main` branch.
 
-Yeni sürüm: `tools/publish.ps1` ile paketleri üret, Releases bölümünde bir sürüm aç, `dist/OpenEmu-win-x64.zip` ve
-`dist/OpenEmu-linux-x64.tar.gz` dosyalarını adlarını değiştirmeden ekle. Sitedeki indirme düğmeleri hep son sürümü gösterir.
+For a new version, make the packages with `tools/publish.ps1`, create a release and add `dist/OpenEmu-win-x64.zip` and
+`dist/OpenEmu-linux-x64.tar.gz` without renaming them. The download buttons on the site always point to the latest release.
 
-İndirme ve GitHub bağlantıları `docs/site.js` içindeki `REPO` değerinden kurulur; depoyu çatallarsan ya da adını değiştirirsen onu güncelle.
+The download and GitHub links are built from `REPO` in `docs/site.js`; update it if you fork or rename the repository.
 
-## Orijinalden farklar
+## Differences from the original
 
-- OpenEmu'nun kendi çekirdekleri yerine libretro çekirdekleri kullanılır. "Select Display Mode" menüsünün yerini çekirdeğin kendi ayarları alır;
-  macOS sürümünün kayıt durumları bu sürümde yüklenmez.
-- macOS gölgelendiricileri yerine yedi hazır filtre vardır; parametreler ve ön ayarlar çalışır, `.oeshaderplugin` dosyaları çalışmaz.
-- Çekirdek güncellemeleri kendiliğinden kurulmaz, Çekirdekler sayfasında "Update" (birden çoksa "Update All") düğmesi çıkar; yeni derleme eski kayıtları bozabilir.
-- Yazı tipi Apple'ın San Francisco'su yerine ona çok yakın olan Inter'dir (SF, Apple dışında dağıtılamaz).
-- Menü çubuğu yerine kenar çubuğunun altında dişli menüsü bulunur. Açılıştaki Quartz animasyonunun yerinde yıldızlı bir geçiş vardır.
-- Yalnızca koyu görünüm ve ahşap kontroller sayfası vardır (macOS'te gizli ayarlardan açık renk ve saydam seçilebiliyor).
-- Geri sarma, durum kaydı pahalı olan çekirdeklerde (3DS, GameCube, Wii…) kapalıdır.
-- Bulunmayanlar: kartuş/kaset değiştirme menüsü (Insert Cart/Disk/Tape), paylaşım menüsü, araç çubuğunu özelleştirme, Wiimote eşleştirme, Touch Bar.
+- libretro cores are used instead of OpenEmu's own. The core's own options take the place of the "Select Display Mode" menu; save states made by
+  the macOS version do not load here.
+- There are seven built-in filters instead of the macOS shaders; parameters and presets work, `.oeshaderplugin` files do not.
+- Core updates are not installed by themselves. An "Update" button (or "Update All" for several) appears on the Cores page; a new build can break old save states.
+- The typeface is Inter, a close match, instead of Apple's San Francisco, which cannot be distributed outside Apple platforms.
+- A gear menu below the sidebar replaces the menu bar. A starry transition replaces the Quartz animation at startup.
+- Only the dark appearance and the wooden controls page exist (macOS has light and transparent ones in its hidden settings).
+- Rewind is off for cores whose save states are expensive (3DS, GameCube, Wii…).
+- Not included: the Insert Cart/Disk/Tape menu, the share menu, toolbar customization, Wiimote pairing, Touch Bar.
 
-## Lisans
+## Licence
 
-Kod, OpenEmu ile aynı BSD lisansıyla dağıtılır: [LICENSE](LICENSE). Görseller, sistem tanımları ve çeviriler
-[OpenEmu](https://github.com/OpenEmu/OpenEmu) projesinden alınmıştır; "OpenEmu" adı ve logosu OpenEmu ekibine, kontrol çizimleri sahiplerine
-aittir ve bu lisansın kapsamında değildir. Ayrıntılar ve kullanılan kütüphaneler: [NOTICE.md](NOTICE.md).
+The code is distributed under the same BSD licence as OpenEmu: [LICENSE](LICENSE). The images, system definitions and translations come from the
+[OpenEmu](https://github.com/OpenEmu/OpenEmu) project; the "OpenEmu" name and logo belong to the OpenEmu Team and the controller illustrations to
+their artists, and this licence does not cover them. Details and the libraries used: [NOTICE.md](NOTICE.md).

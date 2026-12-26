@@ -47,6 +47,7 @@ if ('IntersectionObserver' in window) {
 const texts = $$('[data-tr]').map(e => [e, e.innerHTML, e.dataset.tr]);
 function setLang(l) {
   document.documentElement.lang = l; texts.forEach(([e, en, tr]) => e.innerHTML = l === 'tr' ? tr : en);
+  if (slug) $$('[data-repo-tr]').forEach(a => a.href = 'https://github.com/' + slug + (l === 'tr' ? a.dataset.repoTr : a.dataset.repo));
   $$('.lang button').forEach(b => b.setAttribute('aria-pressed', b.dataset.lang === l));
 }
 let saved = null; try { saved = localStorage.getItem('lang'); } catch {}

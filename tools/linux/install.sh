@@ -20,4 +20,4 @@ StartupWMClass=openemu
 Terminal=false
 EOF
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$data/applications" || true
-echo "Kuruldu: $dst/OpenEmu"
+echo "Installed: $dst/OpenEmu"
