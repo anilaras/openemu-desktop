@@ -22,7 +22,7 @@ public sealed class GameSystem
     public int Players { get; init; } = 1;
     public double? CoverAspect { get; init; }
     public bool UsesDiscs { get; init; }
-    public bool Shipped { get; init; }
+
     /// <summary>Klavyesi olan bilgisayarlar (OESystemTypeComputer): tuşlar doğrudan çekirdeğe gider, uygulama kısayolları Ctrl+Shift ister.</summary>
     public bool IsComputer { get; init; }
     /// <summary>Oyun görüntüsüne tıklayınca fare oyuna kilitlenir.</summary>
@@ -38,20 +38,14 @@ public sealed class GameSystem
 
     public bool Enabled
     {
-        get => Settings.Get($"systemEnabled.{Id}", Shipped);
+        get => Settings.Get($"systemEnabled.{Id}", true);
         set => Settings.Set($"systemEnabled.{Id}", value);
     }
 }
 
 public static class Systems
 {
-    // 2.4.1 kararlı sürümünde gelen sistemler varsayılan olarak açık. (All'dan önce tanımlı olmalı: alanlar sırayla kurulur.)
-    static readonly HashSet<string> ShippedIds = new[]
-    {
-        "2600", "5200", "7800", "colecovision", "gba", "gb", "gc", "gg", "sg", "intellivision", "lynx", "n64", "nds", "ngp", "nes", "fds",
-        "odyssey2", "pcecd", "pce", "pcfx", "psx", "psp", "saturn", "32x", "scd", "sms", "sg1000", "snes", "vectrex", "vb", "ws",
-        "wii", "3ds", "dos", "amiga" // OpenEmu'da yok, bu sürümde eklendi (tools/new-systems)
-    }.Select(s => "openemu.system." + s).ToHashSet();
+
 
     public static Region Region { get; } = PickRegion();
     public static IReadOnlyList<GameSystem> All { get; } = LoadAll();
@@ -127,7 +121,7 @@ public static class Systems
             Players = (int)(info.GetValueOrDefault("OENumberOfPlayersKey") as long? ?? 1),
             CoverAspect = Cover(id, info),
             UsesDiscs = ((info.GetValueOrDefault("OEFileSuffixes") as List<object>) ?? new()).OfType<string>().Any(s => s is "cue" or "ccd" or "gdi" or "iso"),
-            Shipped = ShippedIds.Contains(id),
+
             IsComputer = Str(info, "OESystemType") == "OESystemTypeComputer",
             Controls = ParseControls(info.GetValueOrDefault("OEControlListKey") as List<object> ?? new()),
             KeyboardDefaults = keyboard,
@@ -164,7 +158,7 @@ public static class Systems
         var n = folder switch
         {
             "Genesis" => Region == Region.NorthAmerica ? "genesis_library" : "megadrive_library",
-            "NES" => "nes_library",
+            "NES" => "nes_library", "Dreamcast" => "dreamcast_library", "PlayStation 2" => "ps2_library", "Supervision" => "supervision_library", // orijinalde yer tutucu
             "PC Engine" => Region == Region.Japan ? "pcengine_library" : "tg16_library",
             "PC Engine CD" => Region == Region.Japan ? "pcenginecd_library" : "tgcd_library",
             "Sega 32X" => Region switch { Region.Japan => "32x_jp_library", Region.Europe => "32x_eu_library", _ => "32x_na_library" },

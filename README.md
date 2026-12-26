@@ -23,10 +23,10 @@ Games run on [libretro](https://www.libretro.com) cores; sound and gamepads go t
 your permission, the first time you play (you can also install it from Preferences → Cores). For systems that need a BIOS, drop the files onto
 Preferences → System Files. The app contains no games and no BIOS files.
 
-3DO, Arcade, Atari 8-bit, Commodore 64, Dreamcast, Jaguar, MSX, PlayStation 2, Pokémon mini, Supervision and VMU are supported too, but are off
-by default as on macOS; turn them on with Edit next to the "Consoles" heading.
+All 46 systems are on by default. Hide the ones you do not use with Edit next to the "Consoles" heading. The app looks for a new version once a day
+and tells you when there is one; you can turn this off in Preferences → Library.
 
-Wii, Nintendo 3DS, DOS and Amiga were added in this version (the original OpenEmu does not have them) and are on by default:
+Wii, Nintendo 3DS, DOS and Amiga were added in this version (the original OpenEmu does not have them):
 
 - **DOS:** drag in the game's folder or zip file. A single `.exe`/`.com` is not copied; it runs from where it is.
 - **Amiga:** starts with the built-in AROS when there is no Kickstart; most games need a Kickstart (Preferences → System Files).

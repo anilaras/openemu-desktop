@@ -97,7 +97,7 @@ public static class Importer
             if (await Task.Run(() => ComputerZip(item.Path, item.Hint)) is { } pc) { await AddGame(item.Path, pc, item.CollectionId, false); return; }
             var inner = await Task.Run(() => ExtractRom(item.Path));
             if (inner is not null) { source = inner; fromArchive = true; ext = Ext(inner); }
-            else if (!arcade.Enabled) { Fail(FailKind.NoSystem, item.Path); return; }
+            else if (!arcade.Enabled || !await Task.Run(() => MaybeArcade(item.Path))) { Fail(FailKind.NoSystem, item.Path); return; }
         }
         if (Disc.References(source).FirstOrDefault(f => !File.Exists(f)) is { } lost && ext != "ccd") { Fail(FailKind.MissingFiles, item.Path, Path.GetFileName(lost)); if (fromArchive) TryDeleteTemp(source); return; }
 
@@ -242,6 +242,9 @@ public static class Importer
 
     // Arcade setleri çok sayıda küçük .bin/.rom parçasından oluşur.
     static readonly HashSet<string> ConsoleRoms = new() { "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "sms", "gg", "n64", "z64", "v64", "nds", "pce", "a26", "a78", "3ds", "3dsx", "cia", "wbfs", "rvz", "dol", "adf" };
+    static readonly HashSet<string> NotRoms = new() { "exe", "dll", "msi", "apk", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "jpg", "jpeg", "png", "gif", "psd", "svg", "mp3", "mp4", "mkv", "avi", "wav", "flac", "html", "css", "js", "json", "xml", "cs", "py", "java", "zip", "rar", "7z", "ttf", "otf" };
+    /// <summary>İçinde belge, resim ya da program olan sıradan arşivler Arcade oyunu sanılmasın.</summary>
+    static bool MaybeArcade(string zip) { using var z = ZipFile.OpenRead(zip); var f = z.Entries.Where(e => e.Name.Length > 0).ToList(); return f.Count > 0 && !f.Any(e => NotRoms.Contains(Ext(e.Name))); }
     static bool LooksArcade(List<ZipArchiveEntry> files) => files.Count > 3 && files.All(f => !ConsoleRoms.Contains(Ext(f.Name)) && Ext(f.Name) is not ("cue" or "gdi" or "iso"));
 
     static void TryDeleteTemp(string p)
@@ -289,6 +292,7 @@ public static class Importer
     static List<GameSystem> Detect(string path, string ext)
     {
         var c = Systems.Enabled.Where(s => s.Extensions.Contains(ext)).ToList();
+        if (ext == "com") { var kind = Disc.ReadAt(path, 0, 2) is [0xFF, 0xFF] ? "atari8bit" : "dos"; return c.FirstOrDefault(s => s.ShortId == kind) is { } one ? new() { one } : c; } // Atari programları FF FF ile başlar
         if (ext == "wad") return Disc.ReadAt(path, 0, 4) is [(byte)'I' or (byte)'P', (byte)'W', (byte)'A', (byte)'D'] ? new() : c; // Doom verisi
         if (c.Count <= 1 && ext is not ("cue" or "ccd" or "m3u" or "iso" or "gdi" or "cdi" or "rvz" or "gcz" or "ciso")) return c;
 

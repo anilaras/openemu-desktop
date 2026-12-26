@@ -41,7 +41,7 @@ public sealed class Sidebar : DockPanel
 
     public Sidebar()
     {
-        Background = C.B(0x414141); _list = new List_(this); _scroll = new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled };
+        Background = C.B(0x414141); _list = new List_(this); _scroll = new ScrollViewer { Content = _list, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Classes = { "rows" } };
         var add = new IconButton(c => { var p = new Pen(C.B(0xD4D4D4), 1.2); c.DrawLine(p, new Point(9, 3.5), new Point(9, 14.5)); c.DrawLine(p, new Point(3.5, 9), new Point(14.5, 9)); }, L.T("New Collection"), b => NewCollection()).At(8, 4, 18, 18);
         var menu = new IconButton(c => Img.Get("hud_options").Tint(c, new Rect(2, 2, 14, 14), C.B(0xD4D4D4), new Rect(0, 0, 14, 14)), L.T("Menu"), b => M.Show(b, App.MainMenu(), mode: PlacementMode.TopEdgeAlignedLeft)).At(32, 4, 18, 18);
         Children.Add(new Canvas { Height = 27, Children = { add, menu } }.Dock(Avalonia.Controls.Dock.Bottom)); Children.Add(_scanner.Dock(Avalonia.Controls.Dock.Bottom)); Children.Add(_scroll);
@@ -90,6 +90,8 @@ public sealed class Sidebar : DockPanel
             default: yield return M.Item(L.T("New Collection"), () => NewCollection()); break;
         }
     }
+    /// <summary>Yalnızca otomatik test: satırın ekrandaki yeri (piksel).</summary>
+    internal PixelRect DevRow(string id) { var it = _list.Items.First(i => i.Obj is GameSystem s && s.ShortId == id); var p = _list.PointToScreen(new Point(0, it.Y + it.H / 2)); var q = _list.PointToScreen(new Point(Bounds.Width, it.Y + it.H / 2)); return new(p.X, p.Y, q.X - p.X, 1); }
     public static bool Hide(GameSystem s)
     {
         if (Systems.Enabled.Count() <= 1) { _ = Alert.Info_(L.T("At least one System must be enabled")); return false; }
@@ -144,6 +146,7 @@ public sealed class Sidebar : DockPanel
 
         public override void Render(DrawingContext c)
         {
+            base.Render(c); // zemin: yazı ve simgenin dışına da tıklanabilsin
             var focus = IsFocused || IsKeyboardFocusWithin; var win = (TopLevel.GetTopLevel(this) as Window)?.IsActive ?? true;
             for (var n = 0; n < Items.Count; n++)
             {

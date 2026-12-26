@@ -76,3 +76,14 @@ foreach ($s in $systems) {
     $i.Dispose(); $o.Save("$dir\$($s.Art)_library@2x.png"); $o.Dispose(); Resize-Png "$dir\$($s.Art)_library@2x.png" "$dir\$($s.Art)_library.png" 16
     "$($s.Name): $($names.Count) kontrol"
 }
+
+# OpenEmu'nun kendi simgesini cizmedigi sistemler (orijinalde baska bir konsolun simgesi durur)
+$extraIcons = @{ dreamcast = 'Dreamcast'; ps2 = 'PlayStation 2'; supervision = 'Supervision' }
+if (-not $NoArt) {
+    foreach ($n in $extraIcons.Keys) {
+        $dir = "$dest\$($extraIcons[$n])"; if (-not (Test-Path $dir)) { throw "klasor yok: $dir" }
+        Render-Svg ([IO.File]::ReadAllText("$PSScriptRoot\icon_$n.svg").Replace('width="32" height="32" shape', 'width="512" height="512" shape')) "$Work\icon.png" 512
+        $i = [Drawing.Bitmap]::FromFile("$Work\icon.png"); $o = New-Object Drawing.Bitmap 32, 32; for ($y = 0; $y -lt 32; $y++) { for ($x = 0; $x -lt 32; $x++) { $o.SetPixel($x, $y, $i.GetPixel($x * 16 + 8, $y * 16 + 8)) } }
+        $i.Dispose(); $o.Save("$dir\${n}_library@2x.png"); $o.Dispose(); Resize-Png "$dir\${n}_library@2x.png" "$dir\${n}_library.png" 16; "$n simgesi"
+    }
+}

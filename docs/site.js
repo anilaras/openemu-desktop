@@ -2,12 +2,13 @@
 const REPO = 'anilaras/openemu-desktop';
 
 const SYSTEMS = [
-  ['Amiga', 'PUAE'], ['Atari 2600', 'Stella'], ['Atari 5200', 'a5200'], ['Atari 7800', 'ProSystem'], ['Atari Lynx', 'Mednafen Lynx'], ['ColecoVision', 'Gearcoleco'], ['DOS', 'DOSBox Pure'], ['Famicom Disk System', 'Nestopia'],
-  ['Game Boy / Game Boy Color', 'Gambatte'], ['Game Boy Advance', 'mGBA'], ['Game Gear', 'Genesis Plus GX'], ['GameCube', 'Dolphin'], ['Intellivision', 'FreeIntv'], ['NeoGeo Pocket', 'Mednafen NeoPop'],
-  ['Nintendo (NES) / Famicom', 'Nestopia'], ['Nintendo 3DS', 'Azahar'], ['Nintendo 64', 'Mupen64Plus'], ['Nintendo DS', 'DeSmuME'], ['Odyssey² / Videopac+', 'O2EM'], ['PC-FX', 'Mednafen PC-FX'], ['SG-1000', 'Genesis Plus GX'],
+  ['3DO', '4DO'], ['Amiga', 'PUAE'], ['Arcade', 'FinalBurn Neo'], ['Atari 2600', 'Stella'], ['Atari 5200', 'a5200'], ['Atari 7800', 'ProSystem'], ['Atari 8-bit', 'Atari800'], ['Atari Jaguar', 'Virtual Jaguar'], ['Atari Lynx', 'Mednafen Lynx'],
+  ['ColecoVision', 'Gearcoleco'], ['Commodore 64', 'VICE'], ['DOS', 'DOSBox Pure'], ['Dreamcast', 'Flycast'], ['Famicom Disk System', 'Nestopia'],
+  ['Game Boy / Game Boy Color', 'Gambatte'], ['Game Boy Advance', 'mGBA'], ['Game Gear', 'Genesis Plus GX'], ['GameCube', 'Dolphin'], ['Intellivision', 'FreeIntv'], ['MSX', 'blueMSX'], ['NeoGeo Pocket', 'Mednafen NeoPop'],
+  ['Nintendo (NES) / Famicom', 'Nestopia'], ['Nintendo 3DS', 'Azahar'], ['Nintendo 64', 'Mupen64Plus'], ['Nintendo DS', 'DeSmuME'], ['Odyssey² / Videopac+', 'O2EM'], ['PC-FX', 'Mednafen PC-FX'], ['Pokémon mini', 'PokeMini'], ['SG-1000', 'Genesis Plus GX'],
   ['Sega 32X', 'picodrive'], ['Sega CD / Mega-CD', 'Genesis Plus GX'], ['Sega Genesis / Mega Drive', 'Genesis Plus GX'], ['Sega Master System', 'Genesis Plus GX'], ['Sega Saturn', 'Mednafen Saturn'],
-  ['Sony PlayStation', 'Mednafen PSX'], ['Sony PSP', 'PPSSPP'], ['Super Nintendo (SNES)', 'SNES9x'], ['TurboGrafx-16 / PC Engine', 'Mednafen PCE'], ['TurboGrafx-CD / PC Engine CD', 'Mednafen PCE'],
-  ['Vectrex', 'VecXGL'], ['Virtual Boy', 'Mednafen VB'], ['Wii', 'Dolphin'], ['WonderSwan', 'Mednafen WonderSwan'],
+  ['Sony PlayStation', 'Mednafen PSX'], ['Sony PlayStation 2', 'LRPS2'], ['Sony PSP', 'PPSSPP'], ['Super Nintendo (SNES)', 'SNES9x'], ['Supervision', 'Potator'], ['TurboGrafx-16 / PC Engine', 'Mednafen PCE'], ['TurboGrafx-CD / PC Engine CD', 'Mednafen PCE'],
+  ['Vectrex', 'VecXGL'], ['Virtual Boy', 'Mednafen VB'], ['VMU', 'VeMUlator'], ['Wii', 'Dolphin'], ['WonderSwan', 'Mednafen WonderSwan'],
 ];
 
 const $$ = s => [...document.querySelectorAll(s)];

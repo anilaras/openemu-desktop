@@ -34,6 +34,9 @@ public sealed class App : Application
         Styles.Add(new Style(x => x.OfType<ScrollViewer>().Template().OfType<Avalonia.Controls.Primitives.ScrollBar>()) { Setters = { new Setter(Visual.OpacityProperty, 0.0), new Setter(Avalonia.Animation.Animatable.TransitionsProperty, new Avalonia.Animation.Transitions { new Avalonia.Animation.DoubleTransition { Property = Visual.OpacityProperty, Duration = TimeSpan.FromMilliseconds(180) } }) } });
         Styles.Add(new Style(x => x.OfType<ScrollViewer>().Class("scrolling").Template().OfType<Avalonia.Controls.Primitives.ScrollBar>()) { Setters = { new Setter(Visual.OpacityProperty, 1.0) } });
         Styles.Add(new Style(x => x.OfType<ScrollViewer>().Template().OfType<Avalonia.Controls.Primitives.ScrollBar>().Class(":pointerover")) { Setters = { new Setter(Visual.OpacityProperty, 1.0) } });
+        // Kenar çubuğunda görünmeyen kaydırma çubuğu satırın sağ ucuna yapılan tıklamayı yutmasın; tutmak için önce kaydırmak yeter.
+        Styles.Add(new Style(x => x.OfType<ScrollViewer>().Class("rows").Template().OfType<Avalonia.Controls.Primitives.ScrollBar>()) { Setters = { new Setter(Avalonia.Input.InputElement.IsHitTestVisibleProperty, false) } });
+        Styles.Add(new Style(x => x.OfType<ScrollViewer>().Class("rows").Class("scrolling").Template().OfType<Avalonia.Controls.Primitives.ScrollBar>()) { Setters = { new Setter(Avalonia.Input.InputElement.IsHitTestVisibleProperty, true) } });
         var hide = new System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, Avalonia.Threading.DispatcherTimer>();
         ScrollViewer.ScrollChangedEvent.AddClassHandler<ScrollViewer>((s, e) =>
         {
@@ -57,7 +60,7 @@ public sealed class App : Application
                 done.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.Continue = false)); Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame); Log.Write("kapanma isteği: oyun kapatıldı");
             };
             d.Exit += (_, _) => { EmuThread.Stop(); Importer.Cleanup(); Library.Close(); };
-            MainWin.Opened += (_, _) => { var files = Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList(); if (files.Count > 0) OpenOnStart(files); if (Settings.AutoInfo && Library.Games.Count > 0) _ = GameInfo.EnsureDatabase(); _ = CoreStore.ResumePending(); if (!Dev.Active) _ = CoreStore.CheckForUpdates(); Dev.Run(); };
+            MainWin.Opened += (_, _) => { var files = Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList(); if (files.Count > 0) OpenOnStart(files); if (Settings.AutoInfo && Library.Games.Count > 0) _ = GameInfo.EnsureDatabase(); _ = CoreStore.ResumePending(); if (!Dev.Active) { _ = CoreStore.CheckForUpdates(); _ = Updates.Watch(); } Dev.Run(); };
         }
         base.OnFrameworkInitializationCompleted();
     }
@@ -78,7 +81,7 @@ public sealed class App : Application
     {
         // Yapı ve kısayollar OpenEmu 2.4.1'in ana menüsünden (Main.storyboardc/MainMenu.nib); ⌘ yerine Ctrl. macOS'a özgü ve gizli öğeler yok.
         static string T_(string k) => L.T(k, "MainMenu"); var w = MainWin!; var gv = Games.CurrentView; var free = !w.Busy; var sel = free ? w.Selected : Array.Empty<object>();
-        yield return M.Item(T_("About OpenEmu"), ShowAbout); yield return M.Item(T_("Send a Donation…"), () => OpenUrl("https://openemu.org/donate/")); yield return M.Sep; yield return M.Item(L.T("Preferences…"), () => ShowPreferences(), keys: "Ctrl+OemComma");
+        yield return M.Item(T_("About OpenEmu"), ShowAbout); yield return M.Item(T_("Check for Updates…"), () => _ = Updates.Check()); yield return M.Item(T_("Send a Donation…"), () => OpenUrl("https://openemu.org/donate/")); yield return M.Sep; yield return M.Item(L.T("Preferences…"), () => ShowPreferences(), keys: "Ctrl+OemComma");
         var langs = new[] { "ar", "ca", "de", "en", "en-GB", "es", "fr", "it", "ja", "nl", "pt", "ru", "tr", "zh-Hans", "zh-Hant" }; var lang = Settings.Get("language", "");
         yield return M.Sub(L.T("Language:").TrimEnd(':'), langs.Select(l => { var c = new CultureInfo(l); return (l, c.TextInfo.ToTitleCase(c.NativeName)); }).Prepend(("", L.T("Automatic"))).Select(o => (Control)M.Item(o.Item2, async () => { Settings.Set("language", o.Item1); await Alert.Info_(L.T("Restart App Hint")); }, check: lang == o.Item1))); yield return M.Sep;
 

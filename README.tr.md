@@ -23,10 +23,10 @@ Oyunlar [libretro](https://www.libretro.com) çekirdekleriyle çalışır; ses v
 libretro sunucusundan indirilir (Tercihler → Çekirdekler'den de kurulabilir). BIOS isteyen sistemler için dosyaları
 Tercihler → Sistem Dosyaları sayfasına bırak. Uygulama oyun ya da BIOS içermez.
 
-3DO, Arcade, Atari 8-bit, Commodore 64, Dreamcast, Jaguar, MSX, PlayStation 2, Pokémon mini, Supervision ve VMU da desteklenir ama macOS'teki
-gibi kapalı gelir; "Konsollar" başlığının yanındaki Düzenle'den açılır.
+46 sistemin hepsi açık gelir. Kullanmadıklarını "Konsollar" başlığının yanındaki Düzenle'den gizleyebilirsin. Uygulama günde bir kez yeni sürüm
+olup olmadığına bakar ve varsa haber verir; Tercihler → Kütüphane'den kapatılabilir.
 
-Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yoktur) ve açık gelir:
+Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yoktur):
 
 - **DOS:** oyunun klasörünü ya da zip dosyasını sürükle. Tek bir `.exe`/`.com` bırakırsan kopyalanmaz, bulunduğu yerden çalışır.
 - **Amiga:** Kickstart olmadan yerleşik AROS ile açılır; oyunların çoğu Kickstart ister (Tercihler → Sistem Dosyaları).

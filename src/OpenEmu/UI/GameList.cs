@@ -119,7 +119,7 @@ public sealed class GameList : DockPanel
 
         public override void Render(DrawingContext c)
         {
-            var top = _l._scroll.Offset.Y; var vh = _l._scroll.Viewport.Height; var w = Math.Max(Bounds.Width, _l._scroll.Viewport.Width); var focus = IsFocused || IsKeyboardFocusWithin; var cols = _l.Layout().ToArray();
+            base.Render(c); var top = _l._scroll.Offset.Y; var vh = _l._scroll.Viewport.Height; var w = Math.Max(Bounds.Width, _l._scroll.Viewport.Width); var focus = IsFocused || IsKeyboardFocusWithin; var cols = _l.Layout().ToArray();
             for (var i = (int)(top / RowH); i * RowH < top + vh; i++)
             {
                 var y = i * RowH; var g = i < _l._games.Count ? _l._games[i] : null; var sel = g is not null && _l.Selection.Contains(g);

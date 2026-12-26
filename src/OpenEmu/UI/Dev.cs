@@ -113,6 +113,9 @@ static class Dev
                     else Log.Write($"TEST fare: kilitli={OpenEmu.Input.MouseLock.Active} pencere etkin={(TopLevel.GetTopLevel(mv) as Window)?.IsActive} çubuk={mv._hud.Opacity}");
                     break;
                 }
+            case "updates": if (A(1) == "check") _ = Updates.Check(); else _ = Updates.Watch(); break;
+            case "selected": Log.Write($"TEST seçili: {w.Library_.Side.Selected switch { GameSystem gs2 => gs2.ShortId, Collection c2 => c2.Name, _ => "yok" }}"); break;
+            case "rowat": { var (rs, rp) = (w.Library_.Side.DevRow(A(1)), w.RenderScaling); Log.Write($"TEST satir {A(1)}: {rs.X},{rs.Y} genislik={rs.Width}"); break; }
             case "log": Log.Write("TEST " + Rest(1)); break;
             case "quit": w.Close(); break;
             default: throw new InvalidDataException(line);
