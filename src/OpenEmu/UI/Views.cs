@@ -17,12 +17,12 @@ public sealed class BlankSlate : Panel
     {
         Background = Bg; var c = new Canvas { Width = 427, Height = 418, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Image I(string n) { var a = Img.Get(n); return new Image { Source = a.Bmp, Width = a.W, Height = a.H, Stretch = Stretch.Fill }; }
-        var border = I("blank_slate_box_dark"); c.Children.Add(border.At(0, 0));
+        var border = I(Look.Art("blank_slate_box")); c.Children.Add(border.At(0, 0));
         if (spinner) c.Children.Add(new Spinner(90).At(168, 68)); else { var im = I(art); c.Children.Add(im.At((427 - im.Width) / 2, 52)); }
         c.Children.Add(T.Block(box, 24, FontWeight.Normal, C.B(0x7E7E7E), TextAlignment.Center).At(10, 202, 407)); c.Children.Add(T.Block(headline, 20, FontWeight.Medium, C.B(0xA0A0A0)).At(0, 327, 427)); c.Children.Add(text.At(0, 357, 427)); Children.Add(c);
     }
 
-    public static BlankSlate For(object? source) => source is GameSystem s ? ForSystem(s) : new("blank_slate_arrow_dark", L.T("Drag & Drop Games Here"), L.T("Collections"),
+    public static BlankSlate For(object? source) => source is GameSystem s ? ForSystem(s) : new(Look.Art("blank_slate_arrow"), L.T("Drag & Drop Games Here"), L.T("Collections"),
         T.Block(L.F("Create a personal game selection. To add to a collection, select a game from your console library and drag it to ’%@’ in the sidebar.", (source as Collection)?.Name ?? ""), 12));
 
     static BlankSlate ForSystem(GameSystem s)
@@ -37,7 +37,7 @@ public sealed class BlankSlate : Panel
         t.LineSpacing = 2; g.Children.Add(t); var icon = Img.Get("blank_slate_core_icon"); var im = new Image { Source = icon.Bmp, Width = 40, Height = 40, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left, Margin = new(6, 0, 0, 0) }; Grid.SetColumn(im, 1); g.Children.Add(im);
         var v = new StackPanel { Spacing = 2, Children = { T.Block(L.T("Core Provided By…"), 12) } };
         foreach (var core in CoreStore.For(s)) { var b = T.Block(core.Name + "  ›", 12, FontWeight.Bold); b.Cursor = new Cursor(StandardCursorType.Hand); ToolTip.SetTip(b, L.F("Takes you to the %@ project website", core.Name)); b.PointerPressed += (_, _) => App.OpenUrl(core.Project); v.Children.Add(b); }
-        Grid.SetColumn(v, 2); g.Children.Add(v); return new BlankSlate("blank_slate_arrow_dark", L.T("Drag & Drop Games Here"), s.Name, g);
+        Grid.SetColumn(v, 2); g.Children.Add(v); return new BlankSlate(Look.Art("blank_slate_arrow"), L.T("Drag & Drop Games Here"), s.Name, g);
     }
 }
 
@@ -59,18 +59,26 @@ public sealed class LibraryView : Grid
         DragDrop.SetAllowDrop(_area, true);
         _area.AddHandler(DragDrop.DragOverEvent, (_, e) =>
         {
-            if (DragItems.Current is not null || !e.DataTransfer.Contains(DataFormat.File)) { e.DragEffects = DragDropEffects.None; e.Handled = true; return; }
-            var on = CoverTarget(e); _grid.DropTarget = on; _frame.IsVisible = on is null; e.DragEffects = DragDropEffects.Copy; e.Handled = true;
+            var files = e.DataTransfer.Contains(DataFormat.File); e.Handled = true; if (DragItems.Current is not null || !files && !Covers.Offers(e.DataTransfer)) { Mark(null); e.DragEffects = DragDropEffects.None; return; }
+            var on = CoverTarget(e); Mark(on); _frame.IsVisible = files && on is null; e.DragEffects = files || on is not null ? DragDropEffects.Copy : DragDropEffects.None;
         });
-        _area.AddHandler(DragDrop.DragLeaveEvent, (_, _) => { _grid.DropTarget = null; _frame.IsVisible = false; });
+        _area.AddHandler(DragDrop.DragLeaveEvent, (_, _) => { Mark(null); _frame.IsVisible = false; });
         _area.AddHandler(DragDrop.DropEvent, (_, e) =>
         {
-            var on = CoverTarget(e); _grid.DropTarget = null; _frame.IsVisible = false; e.Handled = true; var f = DragItems.Files(e); if (f.Count == 0) return;
-            if (on is not null) { GameInfo.SetBox(on, File.ReadAllBytes(f[0]), Path.GetExtension(f[0]).ToLowerInvariant()); Library.NotifyChanged(); return; }
-            Importer.Import(f, Side.Selected as GameSystem, Side.Selected is Collection { Editable: true } c ? c.Id : null);
+            var on = CoverTarget(e); Mark(null); _frame.IsVisible = false; e.Handled = true; if (DragItems.Current is not null) return;
+            if (on is not null) { _ = Covers.Set(new[] { on }, Covers.From(e.DataTransfer)); return; }
+            var f = DragItems.Files(e); if (f.Count > 0) Importer.Import(f, Side.Selected as GameSystem, Side.Selected is Collection { Editable: true } c ? c.Id : null);
         });
     }
-    Game? CoverTarget(DragEventArgs e) => !_listMode && HasGames && DragItems.Files(e) is [var f] && Path.GetExtension(f).ToLowerInvariant() is ".png" or ".jpg" or ".jpeg" or ".webp" or ".bmp" or ".gif" ? _grid.KeyAt(e.GetPosition(_grid)) as Game : null;
+    /// <summary>Yalnızca otomatik test: kapağın ekrandaki yeri.</summary>
+    internal Avalonia.PixelPoint DevTile(Game g) => _grid.PointToScreen(_grid.DevCenter(g));
+    void Mark(Game? g) { _grid.DropTarget = _listMode ? null : g; _list.DropTarget = _listMode ? g : null; }
+    /// <summary>Üzerine kapak bırakılan oyun: tek bir resim dosyası ya da tarayıcıdan sürüklenen resim.</summary>
+    Game? CoverTarget(DragEventArgs e)
+    {
+        if (!HasGames || DragItems.Current is not null) return null; if (e.DataTransfer.Contains(DataFormat.File) ? DragItems.Files(e) is not [var f] || !Covers.IsImageFile(f) : !Covers.Offers(e.DataTransfer)) return null;
+        return _listMode ? _list.KeyAt(e.GetPosition(_list)) : _grid.KeyAt(e.GetPosition(_grid)) as Game;
+    }
 
     // ---- Seçim, açılışlar ve görünümler arasında hatırlanır (OESelectedGamesKey) ----
     bool _restoring;
@@ -193,6 +201,7 @@ public sealed class MediaView : Panel
             if (o is SaveState s) { yield return M.Item(L.T("Play Save State"), () => { if (Library.Find(s.GameId) is { } g) _ = Games.Play(g, s); }); yield return M.Item(L.T("Rename"), () => _grid.StartRename(o)); }
             else if (o is Screenshot) yield return M.Item(L.T("Rename"), () => _grid.StartRename(o));
         }
+        if (!_states && App.MainWin is { } win) yield return M.Sub(L.T("Share"), Share.Items(sel.OfType<Screenshot>().Select(s => s.FullPath).ToList(), win));
         yield return M.Item(L.T("Show in Finder"), () => App.Reveal(sel.Select(o => o is SaveState s ? s.FullDir : ((Screenshot)o).FullPath)));
         yield return M.Item(L.T(_states ? sel.Count > 1 ? "Delete Save States" : "Delete Save State" : sel.Count > 1 ? "Delete Screenshots" : "Delete Screenshot"), () => _ = Delete(sel));
     }
@@ -211,8 +220,8 @@ public sealed class MediaView : Panel
         Children.Clear(); Children.Add(_frame);
         if (!HasItems)
         {
-            Children.Insert(0, _states ? new BlankSlate("blank_slate_arrow_dark", L.T("Drag & Drop Save States Here"), L.T("Save States"), T.Block(L.T("With OpenEmu you can save your progress at any time using save states. We will even make auto saves for you, when you leave a game. Come back here to get an overview of all your saves."), 12))
-                : new BlankSlate("blank_slate_camera_dark", L.T("No Screenshots Found"), L.T("Screenshots"), T.Block(L.T("Screenshot Hint"), 12))); return;
+            Children.Insert(0, _states ? new BlankSlate(Look.Art("blank_slate_arrow"), L.T("Drag & Drop Save States Here"), L.T("Save States"), T.Block(L.T("With OpenEmu you can save your progress at any time using save states. We will even make auto saves for you, when you leave a game. Come back here to get an overview of all your saves."), 12))
+                : new BlankSlate(Look.Art("blank_slate_camera"), L.T("No Screenshots Found"), L.T("Screenshots"), T.Block(L.T("Screenshot Hint"), 12))); return;
         }
         TileGroup G(Game g, IEnumerable<Tile> t) => new(g.Name, g.System?.Name, t.ToList());
         // Quick/Auto kayıtların dosyası aynı adla yenilendiği için önizlemeyi güncel tut.
@@ -236,7 +245,7 @@ public sealed class HomebrewView : Panel
     {
         if (_loading || _done) return; _loading = true; Children.Clear(); Children.Add(new BlankSlate("", L.T("Fetching Games…"), L.T("Homebrew Games"), T.Block(L.T("Check out some excellent homebrew games."), 12), true));
         try { var data = await Homebrew.Fetch(); Children.Clear(); Children.Add(Build(data)); _done = true; }
-        catch (Exception e) { Children.Clear(); Children.Add(new BlankSlate("blank_slate_warning_dark", L.T("No Internet Connection"), L.T("Homebrew Games"), T.Block(e.Message, 12))); }
+        catch (Exception e) { Children.Clear(); Children.Add(new BlankSlate(Look.Art("blank_slate_warning"), L.T("No Internet Connection"), L.T("Homebrew Games"), T.Block(e.Message, 12))); }
         finally { _loading = false; }
     }
 
@@ -244,7 +253,7 @@ public sealed class HomebrewView : Panel
 
     Control Build(List<(string System, List<HomebrewGame> Games)> data)
     {
-        var col = new StackPanel(); var all = data.SelectMany(d => d.Games).ToList(); if (all.Count == 0) return new BlankSlate("blank_slate_warning_dark", "", L.T("Homebrew Games"), new Panel());
+        var col = new StackPanel(); var all = data.SelectMany(d => d.Games).ToList(); if (all.Count == 0) return new BlankSlate(Look.Art("blank_slate_warning"), "", L.T("Homebrew Games"), new Panel());
         col.Children.Add(Head(L.T("Featured Games"))); var feat = new Grid { ColumnDefinitions = new("*,*,*"), Margin = new(24, 16) };
         foreach (var (g, i) in all.Take(3).Select((g, i) => (g, i)))
         {

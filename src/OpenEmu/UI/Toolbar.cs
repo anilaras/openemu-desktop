@@ -38,7 +38,7 @@ public sealed class Segments : Control
             var fg = !en ? Off : on ? Blue : C.B(0xE8E8E8);
             if (_labels is not null)
             {
-                T.Draw(c, _labels[i], 11.5, FontWeight.SemiBold, C.B(0, 0.8), r.Translate(new Vector(0, -1)), TextAlignment.Center);
+                T.Draw(c, _labels[i], 11.5, FontWeight.SemiBold, C.Emboss, r.Translate(new Vector(0, Look.Light ? 1 : -1)), TextAlignment.Center);
                 T.Draw(c, _labels[i], 11.5, FontWeight.SemiBold, fg, r, TextAlignment.Center);
             }
             else if (i == 0) for (var a = 0; a < 3; a++) for (var b = 0; b < 2; b++) c.FillRectangle(fg, new Rect(x + 7 + a * 4.5, r.Center.Y - 4 + b * 4.5, 3.5, 3.5));
@@ -70,7 +70,7 @@ public sealed class GridSlider : Control
         c.FillRectangle(C.Clear, new Rect(Bounds.Size)); var en = IsEffectivelyEnabled; var y = 10.0; var fg = en ? C.B(0xD0D0D0) : C.B(0x666666);
         c.DrawRectangle(null, new Pen(fg, 1.2), new Rect(1.5, y - 2, 4.5, 4.5), 0.6, 0.6); c.DrawRectangle(null, new Pen(fg, 1.4), new Rect(75.5, y - 3.5, 7, 7), 0.8, 0.8);
         c.DrawRectangle(C.B(0x131313), null, new Rect(X0, y - 1.5, X1 - X0, 3), 1.5, 1.5); c.FillRectangle(C.B(0x4A4A4A), new Rect(X0 + 1, y + 1.5, X1 - X0 - 2, 0.7));
-        c.DrawEllipse(en ? C.V(0xE2E2E2, 0xA6A6A6) : C.B(0x5A5A5A), new Pen(C.B(0x101010)), new Point(Pos, y), 5.3, 5.3);
+        c.DrawEllipse(en ? Dk.V(Look.Light ? 0xFFFFFFu : 0xE2E2E2, Look.Light ? 0xEEEEEEu : 0xA6A6A6) : C.B(0x5A5A5A), new Pen(C.B(0x101010)), new Point(Pos, y), 5.3, 5.3);
     }
     void Set(double x) { Value = Min + (x - X0 - 5) / (X1 - X0 - 10) * (Max - Min); if (Math.Abs(_v - 1) < 0.06) Value = 1; Changed?.Invoke(_v); }
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -109,7 +109,7 @@ public sealed class SearchField : Decorator
         if (_scope is not null) c.DrawGeometry(null, new Pen(C.B(0xC0C0C0), 1.3, lineCap: PenLineCap.Round), Geometry.Parse("M 21,9 l 2.6,2.6 l 2.6,-2.6"));
         if (!string.IsNullOrEmpty(Box.Text))
         {
-            c.DrawEllipse(C.B(0x8A8A8A), null, new Point(r.Right - 11, 10), 6, 6); var p = new Pen(C.B(0x2A2A2A), 1.3);
+            c.DrawEllipse(C.B(0x8A8A8A), null, new Point(r.Right - 11, 10), 6, 6); var p = new Pen(Dk.B(Look.Light ? 0xFFFFFFu : 0x2A2A2A), 1.3);
             c.DrawLine(p, new Point(r.Right - 13.2, 7.8), new Point(r.Right - 8.8, 12.2)); c.DrawLine(p, new Point(r.Right - 8.8, 7.8), new Point(r.Right - 13.2, 12.2));
         }
     }

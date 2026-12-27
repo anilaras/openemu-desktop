@@ -31,10 +31,13 @@ Wii, Nintendo 3DS, DOS and Amiga were added in this version (the original OpenEm
 - **DOS:** drag in the game's folder or zip file. A single `.exe`/`.com` is not copied; it runs from where it is.
 - **Amiga:** starts with the built-in AROS when there is no Kickstart; most games need a Kickstart (Preferences → System Files).
 - **Changing disks (Amiga, DOS, Commodore 64):** when a game asks for another disk, choose it under Discs in the gear menu of the game bar.
-  Disks named like `Game (Disk 1 of 3).adf` are listed together, also when they are in one zip file. For any other file use Insert Disk….
+  Disks named like `Game (Disk 1 of 3).adf` are listed together, also when they are in one zip file. For any other disk, tape or cartridge use Insert Cart/Disk/Tape… in the gear menu.
 - **Accessories:** as in the Mac cores, games that need a light gun, mouse, multitap, six-button pad or 3D pad get it automatically (NES, SNES,
   Mega Drive, Master System, 32X, PlayStation, Saturn). The mouse aims the gun, left click fires, right click is reload or the second button.
 - **PlayStation and Saturn games on several discs:** add every disc (`Game (Disc 1).cue`, `Game (Disc 2).cue`…) and switch under Discs in the gear menu.
+- **Covers:** right-click a game and choose Find Cover on Google…; the search opens in your browser and the picture you copy there becomes the cover.
+  You can also paste a copied picture with Ctrl+V, or drag a picture from a folder or the browser onto the cover.
+- **Wii Remote:** pair it with Add a Wiimote… in the Input menu of Preferences → Controls (needs Bluetooth; on Linux, `bluetoothctl`).
 - **3DS:** only decrypted games open. The mouse is the touch screen.
 - **Wii:** the default controller is Wii Remote + Nunchuk; change it from the in-game menu. Without a gamepad the mouse is the pointer, left
   click is A and right click is B. On Linux, Dolphin needs `libusb` (most desktops have it; otherwise `sudo apt install libusb-1.0-0`).
@@ -49,6 +52,7 @@ The same as the original menu, with Ctrl instead of ⌘. They are all listed in 
 | Ctrl+3 … Ctrl+6 | Library, Save States, Screenshots, Homebrew |
 | Ctrl+Enter or double click | Start the selected game (Enter renames it) |
 | Ctrl+O / Ctrl+N / Ctrl+F | Open a game / new collection / search |
+| Ctrl+V | Use the copied picture as the cover of the selected games |
 | Ctrl+Shift+R, Space | Show the file in its folder, preview a screenshot |
 
 | Game | |
@@ -63,7 +67,8 @@ On systems with a keyboard (DOS, Amiga, Commodore 64, MSX, Atari 8-bit) every ke
 instead of Ctrl (quick save is Ctrl+Shift+S, for example). The F5, F9, F12, Space and Backspace shortcuts are off on these systems. On DOS and
 Amiga, clicking the picture locks the mouse to the game and **Ctrl+F10** releases it (you can turn this off in the gear menu).
 
-Hold Alt in menus to get "Delete" instead of "Load". In the Preferences window, ↑↑↓↓←→←→BA opens the hidden "Secrets" page.
+Hold Alt in menus to get "Delete" instead of "Load". The settings macOS hides behind
+a secret code are on the Appearance and Advanced pages of Preferences.
 
 ## Where are my files?
 
@@ -111,15 +116,15 @@ The download and GitHub links are built from `REPO` in `docs/site.js`; update it
 
 ## Differences from the original
 
-- libretro cores are used instead of OpenEmu's own. The core's own options take the place of the "Select Display Mode" menu; save states made by
-  the macOS version do not load here.
+- libretro cores are used instead of OpenEmu's own; save states made by the macOS version do not load here.
 - There are seven built-in filters instead of the macOS shaders; parameters and presets work, `.oeshaderplugin` files do not.
 - Core updates are not installed by themselves. An "Update" button (or "Update All" for several) appears on the Cores page; a new build can break old save states.
 - The typeface is Inter, a close match, instead of Apple's San Francisco, which cannot be distributed outside Apple platforms.
 - A gear menu below the sidebar replaces the menu bar. A starry transition replaces the Quartz animation at startup.
-- Only the dark appearance and the wooden controls page exist (macOS has light and transparent ones in its hidden settings).
+- A change between light and dark appearance takes effect after a restart.
+- The Share menu opens the Windows share window; on Linux it offers e-mail, copy and save instead.
+- The Touch Bar buttons are shown as a strip at the bottom of the window (View → Show Touch Bar); they are off by default.
 - Rewind is off for cores whose save states are expensive (3DS, GameCube, Wii…).
-- Not included: the Insert Cart/Disk/Tape menu, the share menu, toolbar customization, Wiimote pairing, Touch Bar.
 
 ## Licence
 

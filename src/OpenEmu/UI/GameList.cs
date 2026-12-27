@@ -60,6 +60,9 @@ public sealed class GameList : DockPanel
         _rows.InvalidateVisual(); _head.InvalidateVisual();
     }
     public void FocusRows() => _rows.Focus();
+    /// <summary>Verilen noktadaki oyun (kapak bırakma için); nokta bu denetime göredir.</summary>
+    public Game? KeyAt(Point p) => this.TranslatePoint(p, _rows) is { Y: >= 0 } q && p.Y > HeadH && (int)(q.Y / RowH) is var i && i < _games.Count ? _games[i] : null;
+    Game? _dropOn; public Game? DropTarget { get => _dropOn; set { if (_dropOn == value) return; _dropOn = value; _rows.InvalidateVisual(); } }
     public IReadOnlyList<object> Selected => _games.Where(Selection.Contains).Cast<object>().ToList();
     public void Select(Game g) { Selection.Clear(); Selection.Add(g); _rows.Anchor = g; _rows.InvalidateVisual(); }
     public void Restore(IEnumerable<Game> gs) { Selection.Clear(); foreach (var g in gs) if (_games.Contains(g)) Selection.Add(g); _rows.Anchor = _games.FirstOrDefault(Selection.Contains); _rows.InvalidateVisual(); if (_rows.Anchor is { } a) Dispatcher.UIThread.Post(() => _rows.Reveal(_games.IndexOf(a)), DispatcherPriority.Loaded); }
@@ -78,7 +81,7 @@ public sealed class GameList : DockPanel
         double Off => _l._scroll.Offset.X;
         public override void Render(DrawingContext c)
         {
-            var w = Bounds.Width; c.FillRectangle(Bg, new Rect(0, 0, w, HeadH)); c.FillRectangle(C.B(0x686868), new Rect(0, 0, w, 1)); c.FillRectangle(C.B(0), new Rect(0, HeadH - 1, w, 1));
+            var w = Bounds.Width; c.FillRectangle(Bg, new Rect(0, 0, w, HeadH)); c.FillRectangle(C.B(0x686868), new Rect(0, 0, w, 1)); c.FillRectangle(C.B(0x0A0A0A), new Rect(0, HeadH - 1, w, 1));
             void Edge(double x) { c.FillRectangle(C.B(0x141414), new Rect(x - 1, 1, 1, HeadH - 2)); c.FillRectangle(C.B(0x505050), new Rect(x, 1, 1, HeadH - 2)); }
             Edge(StatusW - Off);
             foreach (var (col, x0) in _l.Layout())
@@ -123,22 +126,23 @@ public sealed class GameList : DockPanel
             for (var i = (int)(top / RowH); i * RowH < top + vh; i++)
             {
                 var y = i * RowH; var g = i < _l._games.Count ? _l._games[i] : null; var sel = g is not null && _l.Selection.Contains(g);
-                c.FillRectangle(sel ? focus ? C.B(0x2B42FF) : C.B(0x5A5A5A) : i % 2 == 0 ? C.B(0x0F0F0F) : C.B(0x1D1D1D), new Rect(0, y, w, RowH)); if (g is null) continue;
+                c.FillRectangle(sel ? focus ? Dk.B(Look.Light ? 0x3E80DEu : 0x2B42FF) : C.B(0x5A5A5A) : i % 2 == 0 ? Dk.B(Look.Light ? 0xFFFFFFu : 0x0F0F0F) : Dk.B(Look.Light ? 0xF3F5F8u : 0x1D1D1D), new Rect(0, y, w, RowH)); if (g is null) continue;
+                if (g == _l._dropOn) c.DrawRectangle(Dk.B(0x3E80DE, 0.35), new Pen(C.Accent, 2), new Rect(1, y + 1, w - 2, RowH - 2));
                 var icon = _l.IsPlaying?.Invoke(g) == true ? "playing" : g.FileMissing ? "missing" : g.LastPlayed is null ? "unplayed" : null;
-                if (icon is not null) Img.Get("list_indicator_" + icon).Tint(c, new Rect(3, y + 4, 12, 12), sel ? C.White : icon == "missing" ? C.B(0xFF9F0A) : C.B(0x5AA0F5));
+                if (icon is not null) Img.Get("list_indicator_" + icon).Tint(c, new Rect(3, y + 4, 12, 12), sel ? Dk.White : icon == "missing" ? C.B(0xFF9F0A) : C.B(0x5AA0F5));
                 foreach (var (col, x) in cols)
                 {
                     if (col.Key == SortKey.Rating)
                     {
                         var hover = _hover == g ? _hoverStars : null; var r = new Rect(x + 9, y + 4, 55, 11);
-                        if (sel || hover is not null) Img.Get("list_rating").Tint(c, r, C.B(0xE0E0E0), new Rect(55, (hover ?? g.Rating) * 11, 55, 11)); else if (g.Rating > 0) Img.Get("list_rating").Tint(c, r, C.B(0xD6D6D6), new Rect(0, g.Rating * 11, 55, 11)); continue;
+                        if (sel || hover is not null) Img.Get("list_rating").Tint(c, r, sel && focus ? Dk.B(0xF0F0F0) : C.B(0xE0E0E0), new Rect(55, (hover ?? g.Rating) * 11, 55, 11)); else if (g.Rating > 0) Img.Get("list_rating").Tint(c, r, C.B(0xD6D6D6), new Rect(0, g.Rating * 11, 55, 11)); continue;
                     }
                     if (col.Key == SortKey.Name && _renaming == g) continue; var n = 0;
                     var t = col.Key switch
                     {
                         SortKey.Name => g.Name, SortKey.LastPlayed => g.LastPlayed is { } d ? Kit.Date(d) : "", SortKey.System => g.System?.Name ?? "", SortKey.SaveStates => (n = _l.StatesOf(g)) > 0 ? n.ToString() : "", SortKey.PlayCount => g.PlayCount > 0 ? g.PlayCount.ToString() : "", _ => g.PlayTime > 0 ? Elapsed(g.PlayTime) : ""
                     };
-                    T.Draw(c, t, 11.5, FontWeight.Medium, C.White, new Rect(x + 9, y, col.W - 13, RowH));
+                    T.Draw(c, t, 11.5, FontWeight.Medium, sel && focus ? Dk.White : C.White, new Rect(x + 9, y, col.W - 13, RowH));
                 }
             }
         }

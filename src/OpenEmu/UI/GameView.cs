@@ -29,7 +29,7 @@ public sealed class GameView : Panel
     {
         Session = s; Focusable = true; FocusAdorner = null; Background = Brushes.Black; Screen = new GameScreen(s) { Fixed = () => IsFull && _win is GameWindow g ? g.FullSize : null }; _hud = new Hud(this) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new(0, 0, 0, 19) }; Children.Add(Screen); Children.Add(_notice); Children.Add(_hud);
         AutomationProperties.SetName(this, s.Game.Name); _hide = new(TimeSpan.FromSeconds(1.5), DispatcherPriority.Background, (_, _) => { if (_hud.IsPointerOver || _hud.Busy) return; _hide!.Stop(); HideHud(); Cursor = new Cursor(StandardCursorType.None); }); _hide.Stop();
-        _tip = new Border { Background = C.B(0, 0.7), CornerRadius = new(6), Padding = new(12, 6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 14, 0, 0), IsHitTestVisible = false, Opacity = 0, Transitions = new() { new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromSeconds(0.3) } }, Child = T.Block(L.T("Mouse Captured"), 13, FontWeight.Medium, C.White) }; Children.Add(_tip);
+        _tip = new Border { Background = Dk.B(0, 0.7), CornerRadius = new(6), Padding = new(12, 6), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new(0, 14, 0, 0), IsHitTestVisible = false, Opacity = 0, Transitions = new() { new DoubleTransition { Property = OpacityProperty, Duration = TimeSpan.FromSeconds(0.3) } }, Child = T.Block(L.T("Mouse Captured"), 13, FontWeight.Medium, Dk.White) }; Children.Add(_tip);
         s.StateChanged += () => { if (s.Paused) ReleaseMouse(); }; Screen.SizeChanged += (_, _) => Recenter();
         s.StateChanged += _hud.InvalidateVisual; s.Notify += _notice.Show; s.SpecialKey += OnSpecial; s.Ended += OnEnded; SizeChanged += (_, _) => PlaceHud(); ShowHud();
     }
@@ -188,13 +188,13 @@ public sealed class GameView : Panel
         var s = Session; yield return M.Item(L.T("Edit Game Controls…"), () => App.ShowPreferences(PrefTab.Controls, s.System));
         var ch = new List<Control> { M.Item(L.T("Add Cheat…"), AddCheat) }; if (s.Cheats.Count > 0) ch.Add(M.Sep); ch.AddRange(s.Cheats.Select(c => M.Item(c.Name, () => { c.Enabled = !c.Enabled; s.ApplyCheats(); }, check: c.Enabled))); yield return M.Sub(L.T("Select Cheat"), ch);
         var cores = CoreStore.For(s.System).Where(c => c.Installed).OrderBy(c => c.Name).ToList(); if (cores.Count > 1) yield return M.Sub(L.T("Select Core"), cores.Select(c => M.Item(c.Name, () => SwitchCore(c), check: c == s.CoreInfo)));
-        var insert = s.TakesDisks && s.System.IsComputer;
-        if (s.DiskCount > 1 || insert)
+        if (s.TakesDisks && s.System.IsComputer) yield return M.Item(L.T("Insert Cart/Disk/Tape…"), InsertDisk);
+        if (s.DiskCount > 1)
         {
             // Adlarda numara varsa menü onu izler: liste, açılan diskle başlayabilir.
             var no = s.Disks.Select(DiskSets.Number).ToList(); var named = no.All(n => n > 0) && no.Distinct().Count() == no.Count;
             var disks = Enumerable.Range(0, s.DiskCount).OrderBy(i => named ? no[i] : i).Select(i => (Control)M.Item(L.F("Disc %u", named ? no[i] : i + 1) + (s.DiskCount > 1 && s.Disks[i].Length > 0 && s.System.IsComputer ? "   " + Shorten(s.Disks[i]) : ""), () => s.SetDisk(i), check: i == s.DiskIndex)).ToList();
-            if (insert) { disks.Add(M.Sep); disks.Add(M.Item(L.T("Insert Disk…"), InsertDisk)); } yield return M.Sub(L.T("Select Disc"), disks);
+            yield return M.Sub(L.T("Select Disc"), disks);
         }
         if (s.System.UsesMouse) yield return M.Item(L.T("Capture Mouse on Click"), () => ClickLocks = !ClickLocks, check: ClickLocks, keys: "Ctrl+F10");
         if (s.System.ShortId == "wii" && s.PortTypes.Count > 1)
@@ -247,11 +247,11 @@ public sealed class Hud : Control
 
     public override void Render(DrawingContext c)
     {
-        var all = new Rect(Bounds.Size); c.FillRectangle(C.Clear, all); var s = _v.Session;
-        if (_dark) Img.Get("hud_bar").Nine(c, all, 15, 15, 0, 0); else { c.DrawRectangle(null, null, new RoundedRect(all, 8), BoxShadows.Parse("0 3 10 0 #80000000")); c.Custom(new Frost(all, Parent is Popup)); c.DrawRectangle(null, new Pen(C.B(0xFFFFFF, 0.16), 1), all.Deflate(0.5), 7.5, 7.5); }
-        IBrush F(B b) => _down == b ? C.B(0x9A9A9A) : _over == b ? C.White : C.B(0xDCDCDC); void Icon(string n, B b) { var a = Img.Get(n); var r = _hits[(int)b]; a.Tint(c, Math.Round(r.Center.X - a.W / 2), Math.Round(_cy - a.H / 2), F(b)); }
+        var all = new Rect(Bounds.Size); c.FillRectangle(Dk.Clear, all); var s = _v.Session;
+        if (_dark) Img.Get("hud_bar").Nine(c, all, 15, 15, 0, 0); else { c.DrawRectangle(null, null, new RoundedRect(all, 8), BoxShadows.Parse("0 3 10 0 #80000000")); c.Custom(new Frost(all, Parent is Popup)); c.DrawRectangle(null, new Pen(Dk.B(0xFFFFFF, 0.16), 1), all.Deflate(0.5), 7.5, 7.5); }
+        IBrush F(B b) => _down == b ? Dk.B(0x9A9A9A) : _over == b ? Dk.White : Dk.B(0xDCDCDC); void Icon(string n, B b) { var a = Img.Get(n); var r = _hits[(int)b]; a.Tint(c, Math.Round(r.Center.X - a.W / 2), Math.Round(_cy - a.H / 2), F(b)); }
         Img.Get(_down == B.Power ? "hud_button_red_pressed" : "hud_button_red").Draw(c, _hits[0].X, _hits[0].Y); Icon("hud_power", B.Power); Icon(s.Paused ? "hud_play" : "hud_pause", B.Pause); Icon("hud_restart", B.Restart); Icon("hud_save", B.Save); Icon("hud_options", B.Options); Icon("hud_volume_down", B.VolDown);
-        var v = s.Muted ? 0 : Settings.Volume; var t = _hits[(int)B.Slider]; double x0 = t.X + 5, w = t.Width - 10, y = _cy; c.DrawRectangle(C.B(0x000000, 0.45), null, new Rect(x0, y - 1.7, w, 3.4), 1.7, 1.7); c.DrawRectangle(C.B(0xD0D0D0), null, new Rect(x0, y - 1.7, v * w, 3.4), 1.7, 1.7); c.DrawEllipse(C.V(0xE2E2E2, 0xAFAFAF), new Pen(C.B(0, 0.5), 0.8), new Point(x0 + v * w, y), 5.5, 5.5);
+        var v = s.Muted ? 0 : Settings.Volume; var t = _hits[(int)B.Slider]; double x0 = t.X + 5, w = t.Width - 10, y = _cy; c.DrawRectangle(Dk.B(0x000000, 0.45), null, new Rect(x0, y - 1.7, w, 3.4), 1.7, 1.7); c.DrawRectangle(Dk.B(0xD0D0D0), null, new Rect(x0, y - 1.7, v * w, 3.4), 1.7, 1.7); c.DrawEllipse(Dk.V(0xE2E2E2, 0xAFAFAF), new Pen(Dk.B(0, 0.5), 0.8), new Point(x0 + v * w, y), 5.5, 5.5);
         Icon("hud_volume_up", B.VolUp); Img.Get(_down == B.Full ? "hud_button_black_pressed" : "hud_button_black").Draw(c, _hits[8].X, _hits[8].Y); Icon(_v.IsFull ? "hud_fullscreen_exit" : "hud_fullscreen_enter", B.Full);
     }
     void SetVol(double x) { var t = _hits[(int)B.Slider]; _v.Session.SetVolume((x - t.X - 5) / (t.Width - 10)); }
@@ -325,35 +325,35 @@ public sealed class NoticeIcon : Control
 /// </summary>
 public sealed class GameWindow : AppWindow
 {
-    const double Bar = 22; const int Fit = 0; readonly GameView _v; readonly Panel _bar; bool _force, _started; readonly DispatcherTimer _snap; int _scale, _full; double _baseH; Size _expect;
+    const double Bar = 22; const int Fit = 0; readonly GameView _v; readonly Panel _bar; readonly TouchBar _touch; double Extra => Bar + (TouchBar.Enabled ? TouchBar.H : 0); bool _force, _started; readonly DispatcherTimer _snap; int _scale, _full; double _baseH; Size _expect;
     [System.Runtime.InteropServices.DllImport("user32.dll")] static extern short GetAsyncKeyState(int k);
     string Key_(string n) => $"OEIntegralScale.{_v.Session.System.Id}.{n}";
     public GameWindow(GameView v)
     {
         _v = v; Title = v.Session.Game.Name; WindowStartupLocation = WindowStartupLocation.CenterScreen; Topmost = Settings.OnTop; MinWidth = 100; MinHeight = 100 + Bar; Background = Brushes.Black;
-        var close = new IconButton(c => { c.DrawEllipse(C.B(0x8E8E8E), null, new Point(7, 7), 6, 6); var p = new Pen(C.B(0x1E1E1E), 1.4, lineCap: PenLineCap.Round); c.DrawLine(p, new Point(4.8, 4.8), new Point(9.2, 9.2)); c.DrawLine(p, new Point(9.2, 4.8), new Point(4.8, 9.2)); }, L.T("Quit Game"), _ => Close()) { Width = 14, Height = 14, HorizontalAlignment = HorizontalAlignment.Left, Margin = new(5, 0, 0, 0) };
-        var t = T.Block(Title, 13, FontWeight.Normal, C.B(0xDADADA), TextAlignment.Center); t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; t.Margin = new(26, 0); _bar = new Panel { Height = Bar, Background = C.V(0x2C2C2C, 0x1C1C1C), Children = { t, close } }; DragHandle(_bar);
-        var d = new DockPanel(); d.Children.Add(_bar.Dock(Avalonia.Controls.Dock.Top)); d.Children.Add(v); Body = d;
+        var close = new IconButton(c => { c.DrawEllipse(Dk.B(0x8E8E8E), null, new Point(7, 7), 6, 6); var p = new Pen(Dk.B(0x1E1E1E), 1.4, lineCap: PenLineCap.Round); c.DrawLine(p, new Point(4.8, 4.8), new Point(9.2, 9.2)); c.DrawLine(p, new Point(9.2, 4.8), new Point(4.8, 9.2)); }, L.T("Quit Game"), _ => Close()) { Width = 14, Height = 14, HorizontalAlignment = HorizontalAlignment.Left, Margin = new(5, 0, 0, 0) };
+        var t = T.Block(Title, 13, FontWeight.Normal, Dk.B(0xDADADA), TextAlignment.Center); t.VerticalAlignment = VerticalAlignment.Center; t.TextTrimming = TextTrimming.CharacterEllipsis; t.TextWrapping = TextWrapping.NoWrap; t.Margin = new(26, 0); _bar = new Panel { Height = Bar, Background = Dk.V(0x2C2C2C, 0x1C1C1C), Children = { t, close } }; DragHandle(_bar);
+        var d = new DockPanel(); d.Children.Add(_bar.Dock(Avalonia.Controls.Dock.Top)); _touch = new TouchBar(() => v) { IsVisible = TouchBar.Enabled }; d.Children.Add(_touch.Dock(Avalonia.Controls.Dock.Bottom)); d.Children.Add(v); Body = d;
         _full = Settings.Get(Key_("full"), Fit); _scale = Math.Min(Settings.Get(Key_("window"), Max), Max);
         if (_scale == Fit && Settings.Get(Key_("size"), "").Split('x') is [var sw, var sh] && double.TryParse(sw, System.Globalization.CultureInfo.InvariantCulture, out var w0) && double.TryParse(sh, System.Globalization.CultureInfo.InvariantCulture, out var h0)) { _baseH = Base.H; Put(w0, h0); } else SetScale(_scale == Fit ? Max : _scale);
         _snap = new(TimeSpan.FromMilliseconds(250), DispatcherPriority.Background, (_, _) => Snap()); _snap.Stop();
         Opened += (_, _) => { if (Settings.FullScreen) v.ToggleFullScreen(); v.Focus(); Dispatcher.UIThread.Post(() => _started = true, DispatcherPriority.Background); };
         SizeChanged += (_, _) => { if (!_started || WindowState != WindowState.Normal || Math.Abs(ClientSize.Width - _expect.Width) + Math.Abs(ClientSize.Height - _expect.Height) < 3) return; _snap.Stop(); _snap.Start(); }; Settings.Changed += OnSetting; v.Session.GeometryChanged += Refit;
     }
-    void OnSetting(string k) { if (k == "OEPopoutGameWindowAlwaysOnTop") Dispatcher.UIThread.Post(() => Topmost = Settings.OnTop); }
+    void OnSetting(string k) { if (k == "OEPopoutGameWindowAlwaysOnTop") Dispatcher.UIThread.Post(() => Topmost = Settings.OnTop); if (k == TouchBar.Key) Dispatcher.UIThread.Post(() => { if (!_bar.IsVisible) return; _touch.IsVisible = TouchBar.Enabled; if (WindowState == WindowState.Normal) Put(ClientSize.Width, ClientSize.Height + (TouchBar.Enabled ? TouchBar.H : -TouchBar.H)); }); }
     (double W, double H) Base { get { var s = _v.Session; var h = (double)Math.Max(1, s.Height); if (h > 300) h /= Math.Ceiling(h / 300); return (Math.Round(h * s.Aspect), h); } }
     double Unit => Settings.ScaleInPixels ? 1 / (IsVisible ? RenderScaling : Screens.Primary?.Scaling ?? 1) : 1;
     // Çekirdek çözünürlüğü değişince (ör. SNES menüsü 256→512) pencere aynı ölçeği korur.
     void Refit() { if (WindowState == WindowState.Normal && _started && _scale != Fit && Math.Abs(Base.H - _baseH) > 0.5) SetScale(_scale); }
-    int Max { get { var sc = (IsVisible ? Screens.ScreenFromWindow(this) : null) ?? Screens.Primary; if (sc is null) return 3; var (w, h) = Base; double k = sc.Scaling, u = Unit; return Math.Max(1, (int)Math.Min(sc.WorkingArea.Width / k / (w * u), (sc.WorkingArea.Height / k - Bar) / (h * u))); } }
+    int Max { get { var sc = (IsVisible ? Screens.ScreenFromWindow(this) : null) ?? Screens.Primary; if (sc is null) return 3; var (w, h) = Base; double k = sc.Scaling, u = Unit; return Math.Max(1, (int)Math.Min(sc.WorkingArea.Width / k / (w * u), (sc.WorkingArea.Height / k - Extra) / (h * u))); } }
     void Put(double w, double h) { _expect = new(Math.Max(MinWidth, Math.Round(w)), Math.Max(MinHeight, Math.Round(h))); var old = ClientSize; Width = _expect.Width; Height = _expect.Height; if (IsVisible && old.Width > 0) Position = new PixelPoint(Math.Max(0, Position.X + (int)((old.Width - Width) / 2 * RenderScaling)), Math.Max(0, Position.Y + (int)((old.Height - Height) / 2 * RenderScaling))); }
-    void SetScale(int k) { var (w, h) = Base; _baseH = h; _scale = Math.Clamp(k, 1, Max); var u = Unit * _scale; Put(w * u, h * u + Bar); }
+    void SetScale(int k) { var (w, h) = Base; _baseH = h; _scale = Math.Clamp(k, 1, Max); var u = Unit * _scale; Put(w * u, h * u + Extra); }
     void Snap()
     {
-        if (OperatingSystem.IsWindows() && GetAsyncKeyState(1) < 0) return; _snap.Stop(); var (w, h) = Base; var shift = OperatingSystem.IsWindows() && GetAsyncKeyState(0x10) < 0; double cw = ClientSize.Width, ch = ClientSize.Height - Bar;
+        if (OperatingSystem.IsWindows() && GetAsyncKeyState(1) < 0) return; _snap.Stop(); var (w, h) = Base; var shift = OperatingSystem.IsWindows() && GetAsyncKeyState(0x10) < 0; double cw = ClientSize.Width, ch = ClientSize.Height - Extra;
         if (Settings.IntegerScale != shift) { SetScale((int)Math.Round(Math.Min(cw / w, ch / h) / Unit)); return; }
         // Serbest boyut: oran korunur, siyah kenar kalmaz (contentAspectRatio).
-        _scale = Fit; if (Math.Abs(cw - _expect.Width) >= Math.Abs(ch + Bar - _expect.Height)) ch = cw * h / w; else cw = ch * w / h; Put(cw, ch + Bar);
+        _scale = Fit; if (Math.Abs(cw - _expect.Width) >= Math.Abs(ch + Extra - _expect.Height)) ch = cw * h / w; else cw = ch * w / h; Put(cw, ch + Extra);
     }
     /// <summary>Tam ekranda seçili ölçeğin boyutu; null: ekranı doldur.</summary>
     public Size? FullSize { get { if (_full == Fit) return null; var (w, h) = Base; var u = Unit * _full; return new(w * u, h * u); } }
@@ -363,7 +363,7 @@ public sealed class GameWindow : AppWindow
         for (var i = 1; i <= Max; i++) { var k = i; yield return M.Item(L.F("%ux", k), () => { if (full) { _full = k; _v.Screen.InvalidateVisual(); } else SetScale(k); }, check: k == cur); }
         if (full) yield return M.Item(L.T("Fill Screen"), () => { _full = Fit; _v.Screen.InvalidateVisual(); }, check: cur == Fit);
     }
-    public void SetChrome(bool on) => _bar.IsVisible = on;
+    public void SetChrome(bool on) { _bar.IsVisible = on; _touch.IsVisible = on && TouchBar.Enabled; }
     public void ForceClose() { _force = true; Close(); }
     protected override async void OnClosing(WindowClosingEventArgs e) { base.OnClosing(e); if (_force || _v.Session.Closed) return; e.Cancel = true; await _v.RequestClose(); }
     protected override void OnClosed(EventArgs e)

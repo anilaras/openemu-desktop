@@ -30,7 +30,7 @@ public sealed class TrafficLights : Control
         for (var i = 0; i < 3; i++)
         {
             var p = new Point(X(i), 10); var active = On(i) && (_w.IsActive || _over);
-            c.DrawEllipse(active ? C.B(col[i]) : C.B(0x5C5C5C), new Pen(C.B(0, 0.18), 0.8), p, 5.8, 5.8);
+            c.DrawEllipse(active ? Dk.B(col[i]) : C.B(0x5C5C5C), new Pen(C.B(0, 0.18), 0.8), p, 5.8, 5.8);
             if (_down == i) c.DrawEllipse(C.B(0, 0.25), null, p, 6, 6);
             if (_over && On(i)) using (c.PushTransform(Matrix.CreateTranslation(p.X, p.Y))) c.DrawGeometry(null, new Pen(C.B(0, 0.6), 1.2), Geometry.Parse(glyph[i]));
         }
@@ -72,7 +72,7 @@ public class AppWindow : Window
             _root.CornerRadius = new(6); _root.Background = C.WindowBg;
             _root.BorderBrush = C.B(0x5A5A5A); _root.BorderThickness = new(0.5);
         }
-        base.Content = _root;
+        base.Content = _root; if (!Native) Opened += (_, _) => Xdnd.Attach(this);
         PropertyChanged += (_, e) =>
         {
             if (e.Property == WindowStateProperty || e.Property == OffScreenMarginProperty)
@@ -94,6 +94,8 @@ public class AppWindow : Window
     }
 
     protected Control? Body { get => _root.Child; set => _root.Child = value; }
+    /// <summary>Arkasını gösteren zemin; yalnızca kendi zeminini çizen sayfalarda kullanılır.</summary>
+    protected void SeeThrough(bool on) { if (Native) { TransparencyLevelHint = on ? new[] { WindowTransparencyLevel.AcrylicBlur, WindowTransparencyLevel.Blur, WindowTransparencyLevel.Transparent } : new[] { WindowTransparencyLevel.None }; Background = on ? Brushes.Transparent : C.WindowBg; } else _root.Background = on ? Brushes.Transparent : C.WindowBg; }
 
     WindowEdge? Edge(Point p)
     {

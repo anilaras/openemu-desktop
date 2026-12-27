@@ -12,27 +12,6 @@ using OpenEmu.Core;
 
 namespace OpenEmu.UI;
 
-/// <summary>Sık kullanılan renk ve fırçalar.</summary>
-public static class C
-{
-    static readonly Dictionary<uint, IBrush> Cache = new();
-    public static IBrush B(uint rgb, double a = 1)
-    {
-        var argb = (uint)Math.Round(a * 255) << 24 | rgb;
-        if (!Cache.TryGetValue(argb, out var b)) Cache[argb] = b = new SolidColorBrush(Color.FromUInt32(argb)).ToImmutable();
-        return b;
-    }
-    public static IBrush V(params uint[] stops)
-    {
-        var g = new LinearGradientBrush { StartPoint = RelativePoint.TopLeft, EndPoint = new RelativePoint(0, 1, RelativeUnit.Relative) };
-        for (var i = 0; i < stops.Length; i++) g.GradientStops.Add(new GradientStop(Color.FromUInt32(0xFF000000 | stops[i]), stops.Length == 1 ? 0 : i / (stops.Length - 1.0)));
-        return g.ToImmutable();
-    }
-    public static readonly IBrush White = Brushes.White, Clear = Brushes.Transparent;
-    public static readonly IBrush Text = B(0xE4E4E4), Dim = B(0x9A9A9A), Accent = B(0x3E80DE), AccentGray = B(0x9C9C9C);
-    public static readonly IBrush WindowBg = B(0x323232), Control = V(0x6A6A6A, 0x616161), ControlDown = B(0x7E7E7E);
-}
-
 /// <summary>Mantıksal boyutu bilinen (@2x/@4x) gömülü görsel.</summary>
 public sealed class Art
 {
@@ -177,7 +156,7 @@ public static class Kit
         var t = new TextBox
         {
             FontFamily = T.Family, FontSize = size, Foreground = fg ?? C.Text, Background = C.Clear, BorderThickness = default, Padding = new(0), MinHeight = 0, MinWidth = 0,
-            VerticalContentAlignment = VerticalAlignment.Center, CaretBrush = fg ?? C.White, SelectionBrush = C.B(0x3F638B)
+            VerticalContentAlignment = VerticalAlignment.Center, CaretBrush = fg ?? C.White, SelectionBrush = Dk.B(Look.Light ? 0xB3D7FFu : 0x3F638B)
         };
         foreach (var k in new[] { "TextControlBackground", "TextControlBackgroundPointerOver", "TextControlBackgroundFocused", "TextControlBackgroundDisabled", "TextControlBorderBrushDisabled", "TextControlBorderBrush", "TextControlBorderBrushPointerOver", "TextControlBorderBrushFocused" }) t.Resources[k] = Brushes.Transparent;
         foreach (var k in new[] { "TextControlForeground", "TextControlForegroundPointerOver", "TextControlForegroundFocused" }) t.Resources[k] = fg ?? C.Text;
@@ -278,10 +257,10 @@ public sealed class MacButton : Control
     {
         var r = new Rect(Bounds.Size).Deflate(0.5);
         using var _ = c.PushOpacity(IsEffectivelyEnabled ? 1 : 0.45);
-        c.DrawRectangle(Default ? _down ? C.B(0x2F6FD0) : C.V(0x4A90F0, 0x2A6FE0) : _down ? C.ControlDown : C.Control, null, new RoundedRect(r, 5), BoxShadows.Parse("0 1 1 0 #50000000"));
-        c.DrawLine(new Pen(C.B(0xFFFFFF, 0.14)), new Point(5, 1), new Point(Bounds.Width - 5, 1));
+        c.DrawRectangle(Default ? _down ? Dk.B(0x2F6FD0) : Dk.V(0x4A90F0, 0x2A6FE0) : _down ? C.ControlDown : C.Control, null, new RoundedRect(r, 5), BoxShadows.Parse("0 1 1 0 #50000000"));
+        if (Look.Light && !Default) c.DrawRectangle(null, new Pen(C.Edge, 0.8), r, 5, 5); else c.DrawLine(new Pen(Dk.B(0xFFFFFF, 0.14)), new Point(5, 1), new Point(Bounds.Width - 5, 1));
         if (IsFocused && !Default) c.DrawRectangle(null, new Pen(C.B(0x5293EC, 0.7), 2), r, 5, 5);
-        T.Draw(c, Text, 13, FontWeight.Normal, C.White, new Rect(Bounds.Size), TextAlignment.Center);
+        T.Draw(c, Text, 13, FontWeight.Normal, Default ? Dk.White : C.White, new Rect(Bounds.Size), TextAlignment.Center);
     }
     protected override void OnPointerPressed(PointerPressedEventArgs e) { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _down = _over = true; InvalidateVisual(); e.Handled = true; } }
     protected override void OnPointerMoved(PointerEventArgs e) { if (_down) _over = new Rect(Bounds.Size).Contains(e.GetPosition(this)); }
@@ -309,9 +288,9 @@ public sealed class MacCheck : Control
         using var _ = c.PushOpacity(IsEffectivelyEnabled ? 1 : 0.45);
         c.FillRectangle(C.Clear, new Rect(Bounds.Size));
         var r = new Rect(0.5, 2, 14, 14);
-        c.DrawRectangle(_on ? C.V(0x4A90F0, 0x2A6FE0) : C.V(0x5A5A5A, 0x666666), new Pen(C.B(0x000000, 0.25), 0.5), r, 3.5, 3.5);
+        c.DrawRectangle(_on ? Dk.V(0x4A90F0, 0x2A6FE0) : C.Box, new Pen(C.Edge, Look.Light ? 0.9 : 0.5), r, 3.5, 3.5);
         if (IsFocused) c.DrawRectangle(null, new Pen(C.B(0x5293EC, 0.7), 1.5), r.Inflate(1.5), 4.5, 4.5);
-        if (_on) c.DrawGeometry(null, new Pen(C.White, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse("M 4,9 L 6.7,12 L 11,5.5"));
+        if (_on) c.DrawGeometry(null, new Pen(Dk.White, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse("M 4,9 L 6.7,12 L 11,5.5"));
         if (_text.Length > 0) c.DrawText(Label(Math.Max(30, Bounds.Width)), new Point(21, 1));
     }
     void Toggle() { On = !_on; _changed?.Invoke(_on); }
@@ -336,8 +315,8 @@ public sealed class PopupButton : Control
         else
         {
             c.DrawRectangle(_down ? C.ControlDown : C.Control, null, new RoundedRect(r.Deflate(0.5), 5), BoxShadows.Parse("0 1 1 0 #50000000"));
-            c.DrawRectangle(C.V(0x4A90F0, 0x2A6FE0), null, new Rect(r.Right - 18, 2.5, 16, r.Height - 5), 3.5, 3.5);
-            c.DrawGeometry(null, new Pen(C.White, 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse(FormattableString.Invariant($"M {r.Right - 13},8.5 l 3,-3 l 3,3 M {r.Right - 13},12.5 l 3,3 l 3,-3")));
+            if (Look.Light) c.DrawRectangle(null, new Pen(C.Edge, 0.8), r.Deflate(0.5), 5, 5); c.DrawRectangle(Dk.V(0x4A90F0, 0x2A6FE0), null, new Rect(r.Right - 18, 2.5, 16, r.Height - 5), 3.5, 3.5);
+            c.DrawGeometry(null, new Pen(Dk.White, 1.5, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse(FormattableString.Invariant($"M {r.Right - 13},8.5 l 3,-3 l 3,3 M {r.Right - 13},12.5 l 3,3 l 3,-3")));
         }
         if (_icon is not null) { _icon.Draw(c, new Rect(x + 1, (r.Height - 16) / 2, 16, 16)); x += 20; }
         T.Draw(c, _text, _wood ? 11 : 13, _wood ? FontWeight.Bold : FontWeight.Normal, _wood ? Brushes.Black : C.White, new Rect(x, 0, r.Width - x - 20, r.Height));
@@ -360,7 +339,7 @@ public sealed class MacSlider : Control
     public override void Render(DrawingContext c)
     {
         c.FillRectangle(C.Clear, new Rect(Bounds.Size)); c.DrawRectangle(C.B(0x1C1C1C), null, new Rect(2, 7.5, Bounds.Width - 4, 3), 1.5, 1.5); c.DrawRectangle(C.B(0x3E80DE), null, new Rect(2, 7.5, Math.Max(0, X - 2), 3), 1.5, 1.5);
-        c.DrawEllipse(C.V(0xE6E6E6, 0xB4B4B4), new Pen(IsFocused ? C.B(0x5293EC) : C.B(0x101010), 1), new Point(X, 9), 6.5, 6.5);
+        c.DrawEllipse(Dk.V(Look.Light ? 0xFFFFFFu : 0xE6E6E6, Look.Light ? 0xF0F0F0u : 0xB4B4B4), new Pen(IsFocused ? Dk.B(0x5293EC) : C.B(0x101010), 1), new Point(X, 9), 6.5, 6.5);
     }
     void Put(double v) { v = Math.Clamp(_min + Math.Round((v - _min) / _step) * _step, _min, _max); if (v == _v) return; _v = v; InvalidateVisual(); Changed?.Invoke(v); }
     void At(PointerEventArgs e) => Put(_min + (e.GetPosition(this).X - 8) / Math.Max(1, Bounds.Width - 16) * (_max - _min));

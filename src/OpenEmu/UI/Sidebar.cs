@@ -161,7 +161,7 @@ public sealed class Sidebar : DockPanel
                 if (_drop is not null && ReferenceEquals(_drop, i.Obj)) c.DrawRectangle(C.B(0x3E80DE, 0.35), new Pen(C.Accent, 2), r.Deflate(1), 4, 4);
                 var icon = i.Obj switch { GameSystem s => Img.Load(s.IconPath), Collection { Kind: CollectionKind.Normal } => Img.Get("collection_simple"), _ => Img.Get("collection_smart") };
                 if (icon is not null) { var k = Math.Min(16 / icon.W, 16 / icon.H); c.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality }).Dispose(); icon.Draw(c, new Rect(23 + (16 - icon.W * k) / 2, i.Y + (i.H - icon.H * k) / 2, icon.W * k, icon.H * k)); }
-                if (_editing != i.Obj) T.Draw(c, i.Text, 13, FontWeight.Medium, sel && !(focus && win) ? C.B(0x2A2A2A) : C.B(0xE6E6E6), new Rect(47, i.Y, W - 49, i.H));
+                if (_editing != i.Obj) T.Draw(c, i.Text, 13, FontWeight.Medium, sel ? Dk.B(focus && win ? 0xFFFFFFu : 0x2A2A2A) : C.B(0xE6E6E6), new Rect(47, i.Y, W - 49, i.H));
             }
         }
 

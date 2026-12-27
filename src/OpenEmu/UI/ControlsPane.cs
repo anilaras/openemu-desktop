@@ -15,16 +15,28 @@ public sealed class ControlsPane : Canvas
 {
     public const double W = 755, H = 450; GameSystem _sys; int _player = 1; uint? _pad; string? _key;
     readonly PopupButton _sysPop, _playerPop, _inputPop; readonly PadImage _image; readonly KeyList _list;
+    // Görünüm (OEAppearance.ControlsPrefs): ahşap; şeffaf; ahşap zemin üzerinde şeffaf kutu.
+    readonly int _look = Look.Controls; bool Wood => _look == Look.Wood; IBrush Ink => Wood ? Brushes.Black : C.Text; FontWeight Bold => Wood ? FontWeight.Bold : FontWeight.Normal;
 
     public ControlsPane(GameSystem? sys)
     {
         Width = W; Height = H; ClipToBounds = true; var id = Settings.Get("controlsSystem", ""); _player = Math.Max(1, Settings.Get("lastControlsPlayer", 1)); if (!Settings.Get("OEKeyboardBindingsIsSelectedKey", true)) _pad = EmuThread.Connected.FirstOrDefault(p => p.Player == _player)?.Id; _sys = sys ?? Systems.Get(id) ?? Systems.Get("openemu.system.nes") ?? Systems.All[0]; if (!_sys.Enabled && sys is null) _sys = Systems.Enabled.FirstOrDefault() ?? _sys;
-        _sysPop = new(() => Systems.Enabled.Select(s => (Control)M.Item(s.Name, () => SetSystem(s), check: false, icon: Img.Load(s.IconPath))), true);
-        _playerPop = new(() => Enumerable.Range(1, _sys.Players).Select(p => (Control)M.Item(L.F("Player %ld", p), () => { _player = p; Settings.Set("lastControlsPlayer", p); Sync(); }, check: p == _player)), true);
-        _inputPop = new(() => EmuThread.Connected.Select(p => (Control)M.Item(p.Name, () => UsePad(p.Id), check: _pad == p.Id)).Prepend(M.Sep).Prepend(M.Item(L.T("Keyboard"), () => UsePad(null), check: _pad is null)).Concat(EmuThread.Connected.Count == 0 ? new Control[] { M.Item(L.T("No available controllers"), null, false) } : Array.Empty<Control>()), true);
+        _sysPop = new(() => Systems.Enabled.Select(s => (Control)M.Item(s.Name, () => SetSystem(s), check: false, icon: Img.Load(s.IconPath))), Wood);
+        _playerPop = new(() => Enumerable.Range(1, _sys.Players).Select(p => (Control)M.Item(L.F("Player %ld", p), () => { _player = p; Settings.Set("lastControlsPlayer", p); Sync(); }, check: p == _player)), Wood);
+        _inputPop = new(() => EmuThread.Connected.Select(p => (Control)M.Item(p.Name, () => UsePad(p.Id), check: _pad == p.Id)).Prepend(M.Sep).Prepend(M.Item(L.T("Keyboard"), () => UsePad(null), check: _pad is null)).Concat(EmuThread.Connected.Count == 0 ? new Control[] { M.Item(L.T("No available controllers"), null, false) } : Array.Empty<Control>()).Append(M.Sep).Append(M.Item(L.T("Add a Wiimote…"), () => _ = AddWiimote())), Wood);
         _image = new PadImage(k => Toggle(k)); _list = new KeyList(this);
-        Children.Add(new Backdrop().At(0, 0, W, H)); Children.Add(_image.At(0, 0, 500, H)); Children.Add(new Shadow { IsHitTestVisible = false }.At(0, 0, W, H)); Children.Add(new Inset().At(498, 63, 232, 361));
-        Children.Add(_sysPop.At(499, 26, 232)); Children.Add(_playerPop.At(514, 75, 199)); Children.Add(_list.At(500, 108, 227, 271)); Children.Add(_inputPop.At(553, 390, 161)); var l = T.Block(L.T("Input:", "OEControls"), 11, FontWeight.Normal, Brushes.Black, TextAlignment.Right); Children.Add(l.At(500, 394, 48)); SetSystem(_sys);
+        Children.Add(new Backdrop(this).At(0, 0, W, H)); Children.Add(_image.At(0, 0, 500, H)); if (_look != Look.Vibrant) Children.Add(new Shadow { IsHitTestVisible = false }.At(0, 0, W, H)); Children.Add(new Inset(this).At(498, 63, 232, 361));
+        Children.Add(_sysPop.At(499, 26, 232)); Children.Add(_playerPop.At(514, 75, 199)); Children.Add(_list.At(500, 108, 227, 271)); Children.Add(_inputPop.At(553, 390, 161)); var l = T.Block(L.T("Input:", "OEControls"), 11, FontWeight.Normal, Ink, TextAlignment.Right); Children.Add(l.At(500, 394, 48)); SetSystem(_sys);
+    }
+
+    /// <summary>"Add a Wiimote…" (PrefControlsController.searchForWiimote).</summary>
+    async Task AddWiimote()
+    {
+        Sync(); var w = TopLevel.GetTopLevel(this) as Window; if (!await Task.Run(Wiimote.BluetoothOn)) { await Alert.Info_(L.T("Bluetooth Not Enabled"), L.T("Bluetooth must be enabled to pair a Wii controller."), w); return; }
+        var r = await new Alert { Message = L.T("Make your Wiimote discoverable"), Info = L.T("If there is a red button on the back battery cover, press it.\nIf not, hold down buttons ①+②."), Ok = L.T("Start Scanning"), Cancel = L.T("Cancel"), Other = L.T("Learn More") }.Ask(w);
+        if (r == 2) { App.OpenUrl("https://github.com/OpenEmu/OpenEmu/wiki/User-guide:-Wiimote-and-Wii-U-Pro-pairing"); return; } if (r != 1) return; var n = 0;
+        try { await Alert.Progress(L.T("Searching for Wiimotes…"), w, (_, ct) => Task.Run(() => n = Wiimote.Pair(ct)).WaitAsync(ct)); } catch (OperationCanceledException) { return; } catch (Exception e) { Log.Write($"wiimote: {e}"); }
+        await Alert.Info_(L.T(n > 0 ? "Wiimote Added" : "No Wiimote Found"), L.T(n > 0 ? "Wiimote Added Info" : "No Wiimote Found Info"), w);
     }
 
     void UsePad(uint? id) { _pad = id; Settings.Set("OEKeyboardBindingsIsSelectedKey", id is null); Sync(); }
@@ -54,12 +66,22 @@ public sealed class ControlsPane : Canvas
     string Value(string k) => _pad is null ? Bindings.Keyboard(_sys, _player).TryGetValue(k, out var u) ? Hid.Name(u) : "" : Bindings.Gamepad(_sys, _player).TryGetValue(k, out var p) ? PadNames.Label(p) : "";
     void Clear(string k) { if (_pad is null) Bindings.SetKey(_sys, _player, k, null); else Bindings.SetPad(_sys, _player, k, null); }
 
-    sealed class Backdrop : Control { public override void Render(DrawingContext c) => Img.Get("controls_background").Draw(c, new Rect(0, 0, 755, 451)); }
+    sealed class Backdrop : Control
+    {
+        readonly ControlsPane _p; public Backdrop(ControlsPane p) => _p = p;
+        public override void Render(DrawingContext c) { if (_p._look == Look.Vibrant) c.FillRectangle(C.B(0x323232, OperatingSystem.IsWindows() ? 0.62 : 0.93), new Rect(Bounds.Size)); else Img.Get("controls_background").Draw(c, new Rect(0, 0, 755, 451)); }
+    }
     sealed class Shadow : Control { public override void Render(DrawingContext c) => Img.Get("controls_shadow").Nine(c, new Rect(Bounds.Size), 0, 59, 59, 0); }
     sealed class Inset : Control
     {
-        public override void Render(DrawingContext c) { Img.Get("wood_inset_box").Nine(c, new Rect(Bounds.Size), 16, 16, 16, 16); Line(c, 2, 315, Bounds.Width - 4); }
-        public static void Line(DrawingContext c, double x, double y, double w) { c.FillRectangle(C.B(0, 0.55), new Rect(x, y, w, 1)); c.FillRectangle(C.B(0xFFFFFF, 0.2), new Rect(x, y + 1, w, 1)); }
+        readonly ControlsPane _p; public Inset(ControlsPane p) => _p = p;
+        public override void Render(DrawingContext c)
+        {
+            if (_p.Wood) Img.Get("wood_inset_box").Nine(c, new Rect(Bounds.Size), 16, 16, 16, 16);
+            else c.DrawRectangle(_p._look == Look.WoodVibrant ? C.B(0x2A2A2A, 0.82) : C.B(0x262626, 0.55), new Pen(C.B(0x5A5A5A, 0.95)), new Rect(Bounds.Size).Deflate(0.5), 6, 6);
+            Line(c, 2, 315, Bounds.Width - 4, _p.Wood);
+        }
+        public static void Line(DrawingContext c, double x, double y, double w, bool wood = true) { if (!wood) { c.FillRectangle(C.B(0x5A5A5A, 0.95), new Rect(x, y, w, 1)); return; } c.FillRectangle(Dk.B(0, 0.55), new Rect(x, y, w, 1)); c.FillRectangle(Dk.B(0xFFFFFF, 0.2), new Rect(x, y + 1, w, 1)); }
     }
 
     /// <summary>Oyun kolu resmi; seçili tuşun çevresi dışında karartılır.</summary>
@@ -120,17 +142,17 @@ public sealed class ControlsPane : Canvas
             foreach (var (r, _, y) in _rows)
             {
                 var sy = y - _off; if (sy < -Pitch || sy > Bounds.Height) continue;
-                if (r!.IsSeparator) { Inset.Line(c, 16, sy + 12, Bounds.Width - 30); continue; } if (r.IsHeadline) { T.Draw(c, L.T(r.Label, "ControlLabels"), 11, FontWeight.Bold, Brushes.Black, new Rect(16, sy, Bounds.Width - 30, 24)); continue; }
-                var f = Field(y); var sel = r.Key == _p._key; Img.Get(sel ? "wood_textfield_focus" : "wood_textfield").Nine(c, f, 2, 2, 5, 5); T.Draw(c, _p.Value(r.Key!), 11, FontWeight.Bold, Brushes.Black, new Rect(f.X + 4, f.Y, f.Width - 8, 24));
-                var t = T.Make(L.T(r.Label, "ControlLabels") + ":", 11, FontWeight.Bold, Brushes.Black, Bounds.Width - 148, TextAlignment.Right, 2); using (c.PushTransform(Matrix.CreateTranslation(0, 1))) c.DrawText(T.Make(L.T(r.Label, "ControlLabels") + ":", 11, FontWeight.Bold, C.B(0xFFFFFF, 0.25), Bounds.Width - 148, TextAlignment.Right, 2), new Point(8, sy + 12 - t.Height / 2)); c.DrawText(t, new Point(8, sy + 12 - t.Height / 2));
+                if (r!.IsSeparator) { Inset.Line(c, 16, sy + 12, Bounds.Width - 30, _p.Wood); continue; } if (r.IsHeadline) { T.Draw(c, L.T(r.Label, "ControlLabels"), 11, _p.Bold, _p.Ink, new Rect(16, sy, Bounds.Width - 30, 24)); continue; }
+                var f = Field(y); var sel = r.Key == _p._key; if (_p.Wood) Img.Get(sel ? "wood_textfield_focus" : "wood_textfield").Nine(c, f, 2, 2, 5, 5); else c.DrawRectangle(C.B(0x1E1E1E, 0.95), sel ? new Pen(C.Accent, 2) : new Pen(C.B(0x5A5A5A)), f.Deflate(new Thickness(0.5, 1.5)), 3, 3); T.Draw(c, _p.Value(r.Key!), 11, _p.Bold, _p.Ink, new Rect(f.X + 4, f.Y, f.Width - 8, 24));
+                var t = T.Make(L.T(r.Label, "ControlLabels") + ":", 11, _p.Bold, _p.Ink, Bounds.Width - 148, TextAlignment.Right, 2); if (_p.Wood) using (c.PushTransform(Matrix.CreateTranslation(0, 1))) c.DrawText(T.Make(L.T(r.Label, "ControlLabels") + ":", 11, FontWeight.Bold, Dk.B(0xFFFFFF, 0.25), Bounds.Width - 148, TextAlignment.Right, 2), new Point(8, sy + 12 - t.Height / 2)); c.DrawText(t, new Point(8, sy + 12 - t.Height / 2));
             }
             foreach (var (y, end, t) in _heads)
             {
                 if (end < _off || y > _off + Bounds.Height) continue; var sy = Math.Min(Math.Max(y, _off), end - Title) - _off;
-                if (y < _off) { var a = Img.Get("controls_background"); a.Part(c, new Rect(500, 108 + sy, Bounds.Width, Title), new Rect(0, sy, Bounds.Width, Title)); c.FillRectangle(C.B(0, 0.24), new Rect(0, sy, Bounds.Width, Title)); }
-                if (sy > 0 || y == 0) Inset.Line(c, 0, sy, Bounds.Width); Inset.Line(c, 0, sy + Title - 1, Bounds.Width); T.Draw(c, t, 11, FontWeight.Bold, Brushes.Black, new Rect(16, sy + 1, Bounds.Width - 20, Title));
+                if (y < _off && !_p.Wood) c.FillRectangle(C.B(0x2A2A2A), new Rect(1, sy, Bounds.Width - 2, Title)); else if (y < _off) { var a = Img.Get("controls_background"); a.Part(c, new Rect(500, 108 + sy, Bounds.Width, Title), new Rect(0, sy, Bounds.Width, Title)); c.FillRectangle(Dk.B(0, 0.24), new Rect(0, sy, Bounds.Width, Title)); }
+                if (sy > 0 || y == 0) Inset.Line(c, 0, sy, Bounds.Width, _p.Wood); Inset.Line(c, 0, sy + Title - 1, Bounds.Width, _p.Wood); T.Draw(c, t, 11, FontWeight.Bold, _p.Ink, new Rect(16, sy + 1, Bounds.Width - 20, Title));
             }
-            if (MaxOff > 0 && (_over || _grab is not null)) Img.Get("wood_knob_vertical").Nine(c, Knob, 0, 0, 7, 7);
+            if (MaxOff > 0 && (_over || _grab is not null)) if (_p.Wood) Img.Get("wood_knob_vertical").Nine(c, Knob, 0, 0, 7, 7); else c.DrawRectangle(C.B(0x9A9A9A, 0.95), null, Knob.Deflate(new Thickness(4, 1, 2, 1)), 3.5, 3.5);
         }
         Rect Knob { get { var h = Math.Max(35, Bounds.Height * Bounds.Height / _height); return new Rect(Bounds.Width - 13, 2 + (Bounds.Height - 4 - h) * (MaxOff == 0 ? 0 : _off / MaxOff), 13, h); } }
         protected override void OnPointerEntered(PointerEventArgs e) { _over = true; InvalidateVisual(); }

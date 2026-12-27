@@ -13,7 +13,7 @@ public sealed class MainWindow : AppWindow
     static readonly IBrush BarBrush = C.V(0x3F3F3F, 0x272727);
     public readonly LibraryView Library_ = new(); readonly MediaView _states = new(true), _shots = new(false); readonly HomebrewView _homebrew = new();
     readonly Segments _mode = new(null, new[] { 26.0, 26 }, 22), _tabs; readonly GridSlider _zoom = new(); readonly SearchField _search = new(); readonly Canvas _bar; readonly Panel _content = new(); readonly TextBlock _title = T.Block("", 13, FontWeight.SemiBold, C.B(0xD0D0D0), TextAlignment.Center);
-    int _tab; public int Tab => _tab; bool _allowClose, _refreshPending; GameView? _game;
+    int _tab; public int Tab => _tab; bool _allowClose, _refreshPending; GameView? _game; readonly IconButton _add; readonly TouchBar _touch;
 
     public MainWindow()
     {
@@ -23,8 +23,11 @@ public sealed class MainWindow : AppWindow
         var widths = labels.Select(s => Math.Max(87, Math.Ceiling(T.Width(s, 11.5, FontWeight.SemiBold)) + 16)).ToArray(); _tabs = new Segments(labels, widths, 24);
         _bar = new Canvas { Height = 37, Background = BarBrush, Children = { new TrafficLights(this).At(10, 8), _mode.At(76, 8), _zoom.At(147, 8), _tabs, _search, _title } }; Canvas.SetTop(_tabs, 7); Canvas.SetTop(_search, 10); Canvas.SetTop(_title, 10); _title.IsVisible = false;
         _bar.Children.Add(new Border { Background = C.B(0x5F5F5F), Height = 1 }); _bar.Children.Add(new Border { Background = C.B(0x171717), Height = 1 }); Canvas.SetTop(_bar.Children[^1], 36);
-        _bar.SizeChanged += (_, _) => LayoutBar(); DragHandle(_bar);
-        var root = new DockPanel(); root.Children.Add(_bar.Dock(Avalonia.Controls.Dock.Top)); root.Children.Add(_content); Body = root;
+        _add = new IconButton(c => { c.DrawRectangle(C.V(0x363636, 0x252525), new Pen(C.B(0x101010)), new Rect(0.5, 0.5, 27, 21), 3.5, 3.5); var p = new Pen(C.B(0xE8E8E8), 1.6); c.DrawLine(p, new Point(14, 6), new Point(14, 16)); c.DrawLine(p, new Point(9, 11), new Point(19, 11)); }, L.T("Add"), b => M.Show(b, new[] { M.Item(L.T("Add to Library…"), () => _ = Games.OpenFiles(this)), (Control)M.Sep, M.Item(L.T("New Collection"), () => { ShowTab(0); Library_.Side.NewCollection(); }) })) { Width = 28, Height = 22 }; Canvas.SetTop(_add, 8); _bar.Children.Add(_add);
+        _bar.SizeChanged += (_, _) => LayoutBar(); DragHandle(_bar); ToolbarItems.Changed += () => { Chrome(!_title.IsVisible); LayoutBar(); };
+        _bar.PointerPressed += (_, e) => { if (!Busy && e.GetCurrentPoint(_bar).Properties.IsRightButtonPressed) { e.Handled = true; M.Show(_bar, new[] { M.Item(L.T("Customize Toolbar…"), App.CustomizeToolbar) }, e.GetPosition(_bar)); } };
+        _touch = new TouchBar(() => _game is { } g ? g : _tab) { IsVisible = TouchBar.Enabled }; Settings.Changed += k => { if (k == TouchBar.Key) Dispatcher.UIThread.Post(() => _touch.IsVisible = TouchBar.Enabled && _bar.IsVisible); };
+        var root = new DockPanel(); root.Children.Add(_bar.Dock(Avalonia.Controls.Dock.Top)); root.Children.Add(_touch.Dock(Avalonia.Controls.Dock.Bottom)); root.Children.Add(_content); Body = root;
 
         var z = Settings.Get("lastGridSize", 1.0); _zoom.Value = z; ApplyZoom(z); _zoom.Changed += v => { ApplyZoom(v); Settings.Set("lastGridSize", v); };
         _mode.Tips = new[] { L.T("Switch To Grid View"), L.T("Switch To List View") }; _mode.Selected_ = Library_.ListMode ? 1 : 0; _mode.Changed += i => { Library_.ListMode = i == 1; UpdateBar(); };
@@ -38,7 +41,7 @@ public sealed class MainWindow : AppWindow
         AddHandler(DragDrop.DropEvent, (_, e) => { if (e.Handled || DragItems.Current is not null) return; var f = DragItems.Files(e); if (f.Count > 0) Importer.Import(f, Library_.Side.Selected as GameSystem, Library_.Side.Selected is Collection { Editable: true } c ? c.Id : null); });
         Settings.Changed += k => { if (k.StartsWith("OEDBSavedGamesMedia")) QueueRefresh(); };
         AddHandler(KeyDownEvent, OnShortcut, RoutingStrategies.Tunnel); ShowTab(Math.Clamp(Settings.Get("lastTab", 0), 0, 3));
-        if (!Settings.Get("setupAssistantFinished", false) && !Dev.Active) ShowSetup();
+        Chrome(true); if (!Settings.Get("setupAssistantFinished", false) && !Dev.Active) ShowSetup();
         SizeChanged += (_, _) => { if (WindowState == WindowState.Normal && _game is null) { _sizeDirty = true; } };
     }
     bool _sizeDirty; bool _setup;
@@ -49,11 +52,23 @@ public sealed class MainWindow : AppWindow
     {
         _setup = true; Chrome(false); _title.Text = ""; _content.Children.Clear(); _content.Children.Add(new SetupAssistant(() => { _setup = false; Settings.Set("setupAssistantFinished", true); Chrome(true); ShowTab(0); }));
     }
-    void Chrome(bool on) { foreach (var c in _bar.Children) c.IsVisible = on || c is TrafficLights or Border; _title.IsVisible = !on; }
+    Control? BarItem(string id) => id switch { "view" => _mode, "size" => _zoom, "category" => _tabs, "search" => _search, "add" => _add, _ => null };
+    void Chrome(bool on)
+    {
+        foreach (var c in _bar.Children) c.IsVisible = on || c is TrafficLights or Border; _title.IsVisible = !on; if (!on) return;
+        var shown = (ToolbarItems.Current ?? ToolbarItems.Default).Select(BarItem).ToHashSet(); foreach (var id in ToolbarItems.All) if (BarItem(id) is { } c) c.IsVisible = shown.Contains(c);
+    }
 
     void LayoutBar()
     {
         var w = _bar.Bounds.Width; Canvas.SetLeft(_search, w - 171); foreach (var c in _bar.Children.OfType<Border>()) c.Width = w; Canvas.SetLeft(_title, 80); _title.Width = Math.Max(0, w - 160);
+        if (ToolbarItems.Current is { } items)
+        {
+            // Özelleştirilmiş yerleşim: öğeler sırayla dizilir, artan genişliği esnek boşluklar paylaşır.
+            const double gap = 10; var ctl = items.Select(BarItem).ToList(); var used = ctl.Sum(c => c is null ? 0 : c.Width + gap); var flex = ctl.Count(c => c is null); var share = flex == 0 ? 0 : Math.Max(0, (w - 76 - 5 + gap - used) / flex); var x = 76.0;
+            foreach (var c in ctl) { if (c is null) { x += share; continue; } Canvas.SetLeft(c, Math.Round(x)); x += c.Width + gap; } return;
+        }
+        Canvas.SetLeft(_mode, 76); Canvas.SetLeft(_zoom, 147);
         // Bölmeler pencerenin ortasında durur; dar pencerede kaydırıcı ile arama kutusu arasında kalır.
         Canvas.SetLeft(_tabs, Math.Round(Math.Clamp((w - _tabs.Width) / 2 + 17, 240, Math.Max(240, w - 171 - _tabs.Width - 10))));
     }
@@ -104,7 +119,7 @@ public sealed class MainWindow : AppWindow
             case Key.D1 or Key.D2: SetList(e.Key == Key.D2); return; case >= Key.D3 and <= Key.D6: ShowTab(e.Key - Key.D3); return;
             case Key.OemComma: App.ShowPreferences(); return; case Key.O: _ = Games.OpenAndPlay(this); return; case Key.N: ShowTab(0); Library_.Side.NewCollection(); return;
             case Key.W or Key.Q: Close(); return; case Key.M: WindowState = WindowState.Minimized; return; case Key.OemPlus or Key.Add: ChangeZoom(0.25); return; case Key.OemMinus or Key.Subtract: ChangeZoom(-0.25); return;
-            case Key.Enter when !typing: StartSelected(); return; case Key.R when shift: RevealSelected(); return; case Key.C when !typing: CopySelected(); return;
+            case Key.Enter when !typing: StartSelected(); return; case Key.R when shift: RevealSelected(); return; case Key.C when !typing: CopySelected(); return; case Key.V when !typing && _tab == 0: PasteCover(); return;
         }
         e.Handled = false;
     }
@@ -117,7 +132,9 @@ public sealed class MainWindow : AppWindow
     public void Unembed() { if (_game is null) return; _game = null; if (WindowState == WindowState.FullScreen) WindowState = WindowState.Normal; _content.Children.Clear(); Chrome(true); ShowTab(_tab); }
     /// <summary>"Reset main window size".</summary>
     public void ResetSize() { foreach (var k in new[] { "mainWidth", "mainHeight", "lastGridSize" }) Settings.Remove(k); WindowState = WindowState.Normal; Width = 830; Height = 577; _zoom.Value = 1; ApplyZoom(1); Library_.ResetSidebar(); _sizeDirty = false; }
-    public void SetChrome(bool on) => _bar.IsVisible = on;
+    public void SetChrome(bool on) { _bar.IsVisible = on; _touch.IsVisible = on && TouchBar.Enabled; }
+    /// <summary>Panodaki resmi seçili oyunların kapağı yapar.</summary>
+    public void PasteCover() { if (_tab == 0) _ = Covers.Paste(this, Library_.SelectedGames); }
     public GameView? Embedded => _game;
 
     internal void AllowClose() { _allowClose = true; SaveSize(); }

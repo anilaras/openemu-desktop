@@ -11,20 +11,21 @@ using OpenEmu.Core;
 
 namespace OpenEmu.UI;
 
-public enum PrefTab { Library, Gameplay, Controls, Cores, Bios, Secrets }
+public enum PrefTab { Library, Gameplay, Controls, Appearance, Cores, Bios, Secrets }
 
 public sealed class PreferencesWindow : AppWindow
 {
-    static readonly (string Key, string Icon, double W, double H)[] AllTabs = { ("Library", "library_tab_icon", 620, 354), ("Gameplay", "gameplay_tab_icon", 540, 202), ("Controls", "controls_tab_icon", 755, 450), ("Cores", "cores_tab_icon", 500, 450), ("System Files", "bios_tab_icon", 500, 450), ("Secrets", "debug_tab_icon", 560, 500) };
-    /// <summary>"Secrets" sekmesi yalnızca Konami koduyla açılır (↑↑↓↓←→←→BA).</summary>
-    static (string Key, string Icon, double W, double H)[] Tabs => Settings.Debug ? AllTabs : AllTabs[..5];
+    static readonly (string Key, string Icon, double W, double H)[] AllTabs = { ("Library", "library_tab_icon", 620, 400), ("Gameplay", "gameplay_tab_icon", 540, 202), ("Controls", "controls_tab_icon", 755, 450), ("Appearance", "", 540, 262), ("Cores", "cores_tab_icon", 500, 450), ("System Files", "bios_tab_icon", 500, 450), ("Advanced", "debug_tab_icon", 560, 500) };
+    /// <summary>macOS'ta Konami koduyla açılan gizli "Secrets" sayfası burada her zaman görünen "Gelişmiş" sayfasıdır; kod (↑↑↓↓←→←→BA) yine çalışır.</summary>
+    static (string Key, string Icon, double W, double H)[] Tabs => AllTabs;
+    static double[] TabWidths => Tabs.Select(t => Math.Max(50, Math.Ceiling(T.Width(L.T(t.Key), 11, FontWeight.Medium)) + 13)).ToArray();
     static readonly Key[] Konami = { Key.Up, Key.Up, Key.Down, Key.Down, Key.Left, Key.Right, Key.Left, Key.Right, Key.B, Key.A }; int _konami;
     [System.Runtime.InteropServices.DllImport("winmm.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)] static extern int mciSendStringW(string cmd, IntPtr ret, int len, IntPtr h);
     bool Secret(Key k)
     {
         if (k != Konami[_konami]) { _konami = k == Konami[0] ? 1 : 0; return false; } if (++_konami < Konami.Length) return true; _konami = 0; Settings.Debug = !Settings.Debug;
         try { if (OperatingSystem.IsWindows()) { var f = Path.Combine(Path.GetTempPath(), "openemu-secret.mp3"); using (var s = Res.Open("secret.mp3")) using (var o = File.Create(f)) s.CopyTo(o); mciSendStringW("close oesecret", 0, 0, 0); mciSendStringW($"open \"{f}\" type mpegvideo alias oesecret", 0, 0, 0); mciSendStringW("play oesecret", 0, 0, 0); } } catch (Exception e) { Log.Write($"ses: {e.Message}"); }
-        if (_tab == PrefTab.Secrets) Show(PrefTab.Library); else _head.InvalidateVisual(); return true;
+        Show(PrefTab.Secrets); return true;
     }
     const double Head = 76; readonly Header _head; readonly Panel _body = new(); PrefTab _tab; ControlsPane? _controls;
     public PreferencesWindow(PrefTab tab, GameSystem? sys) : base(false)
@@ -36,8 +37,8 @@ public sealed class PreferencesWindow : AppWindow
     internal void DevSelect(string k) => _controls?.Select(k);
     public void Show(PrefTab tab, GameSystem? sys = null)
     {
-        if ((int)tab >= Tabs.Length) tab = PrefTab.Library; _tab = tab; Settings.Set("lastPreferencesTab", tab); var (key, _, w, h) = Tabs[(int)tab]; var old = Width; Width = w; Height = h + Head; if (IsVisible) Position = new PixelPoint(Position.X + (int)((old - w) / 2 * RenderScaling), Position.Y); Title = L.T(key); _controls = null;
-        _body.Children.Clear(); _body.Children.Add(tab switch { PrefTab.Library => Panes.LibraryPane(this), PrefTab.Gameplay => Panes.GameplayPane(), PrefTab.Controls => _controls = new ControlsPane(sys), PrefTab.Cores => Panes.CoresPane(this), PrefTab.Bios => Panes.BiosPane(this), _ => Panes.SecretsPane(this) }); _head.InvalidateVisual();
+        if ((int)tab >= Tabs.Length) tab = PrefTab.Library; _tab = tab; Settings.Set("lastPreferencesTab", tab); var (key, _, w, h) = Tabs[(int)tab]; var old = Width; w = Math.Max(w, TabWidths.Sum() + 2 * Tabs.Length + 24); Width = w; Height = h + Head; SeeThrough(tab == PrefTab.Controls && Look.Controls == Look.Vibrant); if (IsVisible) Position = new PixelPoint(Position.X + (int)((old - w) / 2 * RenderScaling), Position.Y); Title = L.T(key); _controls = null;
+        _body.Children.Clear(); _body.Children.Add(tab switch { PrefTab.Library => Panes.LibraryPane(this), PrefTab.Gameplay => Panes.GameplayPane(), PrefTab.Controls => _controls = new ControlsPane(sys), PrefTab.Appearance => Panes.AppearancePane(this), PrefTab.Cores => Panes.CoresPane(this), PrefTab.Bios => Panes.BiosPane(this), _ => Panes.SecretsPane(this) }); _head.InvalidateVisual();
     }
 
     sealed class Header : Surface
@@ -45,14 +46,16 @@ public sealed class PreferencesWindow : AppWindow
         readonly PreferencesWindow _w; public Header(PreferencesWindow w) { _w = w; Background = C.V(0x3A3A3A, 0x353535); Children.Add(new TrafficLights(w, true, false).At(5, 4)); }
         IEnumerable<(Rect R, string Text, string Icon)> Items()
         {
-            var ws = Tabs.Select(t => Math.Max(50, Math.Ceiling(T.Width(L.T(t.Key), 11, FontWeight.Medium)) + 13)).ToArray(); var x = Math.Round((Bounds.Width - ws.Sum() - 2 * (ws.Length - 1)) / 2); for (var i = 0; i < Tabs.Length; i++) { yield return (new Rect(x, 28, ws[i], 45), L.T(Tabs[i].Key), Tabs[i].Icon); x += ws[i] + 2; }
+            var ws = TabWidths; var x = Math.Round((Bounds.Width - ws.Sum() - 2 * (ws.Length - 1)) / 2); for (var i = 0; i < Tabs.Length; i++) { yield return (new Rect(x, 28, ws[i], 45), L.T(Tabs[i].Key), Tabs[i].Icon); x += ws[i] + 2; }
         }
         public override void Render(DrawingContext c)
         {
             base.Render(c); T.Draw(c, _w.Title ?? "", 13, FontWeight.Bold, C.B(0xD8D8D8), new Rect(70, 4, Bounds.Width - 140, 20), TextAlignment.Center); var i = 0;
-            foreach (var (r, t, icon) in Items()) { var on = i++ == (int)_w._tab; if (on) c.DrawRectangle(C.B(0x474747), null, r, 5, 5); var a = Img.Get(icon); a.Draw(c, new Rect(r.Center.X - 14, r.Y + 2, 28, 28)); T.Draw(c, t, 11, FontWeight.Medium, on ? C.B(0x3FA2FF) : C.B(0xB9B9B9), new Rect(r.X, r.Y + 27, r.Width, 14), TextAlignment.Center); }
+            foreach (var (r, t, icon) in Items()) { var on = i++ == (int)_w._tab; if (on) c.DrawRectangle(C.B(0x474747), null, r, 5, 5); if (icon.Length > 0) Img.Get(icon).Draw(c, new Rect(r.Center.X - 14, r.Y + 2, 28, 28)); else Halves(c, new Point(r.Center.X, r.Y + 15)); T.Draw(c, t, 11, FontWeight.Medium, on ? C.B(0x3FA2FF) : C.B(0xB9B9B9), new Rect(r.X, r.Y + 27, r.Width, 14), TextAlignment.Center); }
             c.FillRectangle(C.B(0x151515), new Rect(0, Bounds.Height - 1, Bounds.Width, 1));
         }
+        /// <summary>Görünüm sayfasının simgesi: yarısı açık, yarısı koyu daire.</summary>
+        static void Halves(DrawingContext c, Point p) { c.DrawEllipse(Dk.B(0xF2F2F2), new Pen(Dk.B(0x8A8A8A), 1.2), p, 10.5, 10.5); using (c.PushClip(new Rect(p.X, p.Y - 11, 12, 22))) c.DrawEllipse(Dk.V(0x5A5A5A, 0x2A2A2A), null, p, 10, 10); }
         protected override void OnPointerPressed(PointerPressedEventArgs e) { var p = e.GetPosition(this); var i = 0; foreach (var (r, _, _) in Items()) { if (r.Contains(p)) { e.Handled = true; if (i != (int)_w._tab) _w.Show((PrefTab)i); return; } i++; } }
     }
 }
@@ -145,7 +148,20 @@ static class Panes
         DragDrop.SetAllowDrop(d, true); d.AddHandler(DragDrop.DragOverEvent, (_, e) => e.DragEffects = e.DataTransfer.Contains(DataFormat.File) ? DragDropEffects.Copy : DragDropEffects.None); d.AddHandler(DragDrop.DropEvent, (_, e) => { foreach (var f in DragItems.Files(e)) { if (File.Exists(f)) BiosFiles.TryInstall(f); else if (Directory.Exists(f)) foreach (var x in Directory.EnumerateFiles(f, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })) BiosFiles.TryInstall(x); } }); return d;
     }
 
-    /// <summary>Gizli ayarlar (PrefDebugController.swift). Yalnızca bu sürümde karşılığı olan satırlar gösterilir.</summary>
+    /// <summary>Görünüm: macOS'ta gizli ayarlarda duran seçimler (PrefDebugController.swift: Appearance) ile araç çubuğu ve Touch Bar.</summary>
+    public static Control AppearancePane(PreferencesWindow w)
+    {
+        static string D(string k) => L.T(k, "Debug"); var g = Form(200);
+        PopupButton Pop(string key, int def, Action? then, params (string Label, int Value)[] opts) { PopupButton? p = null; p = new PopupButton(() => opts.Select(o => (Control)M.Item(D(o.Label), () => { if (Settings.Get(key, def) == o.Value) return; Settings.Set(key, o.Value); p!.Set(D(o.Label)); then?.Invoke(); }, check: Settings.Get(key, def) == o.Value))) { Width = 190 }; p.Set(D(opts.First(o => o.Value == Settings.Get(key, def)).Label)); return p; }
+        Row(g, L.T("Application:"), Pop(Look.AppKey, Look.Dark, () => _ = App.OfferRestart(w), ("System", Look.System_), ("Dark (default)", Look.Dark), ("Light", Look.LightValue)));
+        Row(g, L.T("Controls Page:"), Pop(Look.ControlsKey, Look.Wood, null, ("Wood", Look.Wood), ("Vibrant", Look.Vibrant), ("Vibrant Wood", Look.WoodVibrant)), 10);
+        Row(g, L.T("Game Control Bar:"), Pop(Look.HudKey, 0, null, ("Vibrant", 0), ("Dark", 1)), 10);
+        var hex = Kit.PlainText(12); hex.Text = Settings.Get("gameViewBackgroundColor", "#000000"); hex.MaxLength = 9; var swatch = new Border { Width = 24, Height = 20, BorderBrush = C.B(0x777777), BorderThickness = new(1), CornerRadius = new(3) };
+        void Paint() { if (Color.TryParse(hex.Text, out var c)) { swatch.Background = new SolidColorBrush(c); Settings.Set("gameViewBackgroundColor", hex.Text!); } } Paint(); hex.TextChanged += (_, _) => Paint(); Row(g, D("Game View Background color:"), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { swatch, new Border { Child = hex, Width = 84, Height = 20, Background = ListBg, BorderBrush = C.B(0x555555), BorderThickness = new(1), CornerRadius = new(3), Padding = new(5, 0) } } }, 10);
+        Row(g, L.T("Toolbar:"), new MacButton(L.T("Customize Toolbar…"), App.CustomizeToolbar), 14); Row(g, "Touch Bar:", new MacCheck(L.T("Touch Bar Check"), TouchBar.Enabled, v => TouchBar.Enabled = v), 12); return new Panel { Background = Bg, Children = { g } };
+    }
+
+    /// <summary>Gelişmiş ayarlar (PrefDebugController.swift, macOS'ta gizli). Yalnızca bu sürümde karşılığı olan satırlar gösterilir.</summary>
     public static Control SecretsPane(Window w)
     {
         static string D(string k) => L.T(k, "Debug"); var g = new Grid { ColumnDefinitions = new("190,*"), Margin = new(20, 16) }; var first = true;
@@ -159,8 +175,6 @@ static class Panes
         Group("General"); Check("setupAssistantFinished", "Setup Assistant has finished"); Pop("Region:", "region", "", ("Auto (region)", ""), ("North America", "NorthAmerica"), ("Japan", "Japan"), ("Europe", "Europe"));
         Group("Library Window"); Check("displayGameTitle", "Show game titles instead of rom names", true); Check("OEImportManualSystems", "Manually choose system on import"); Check("OEDBSavedGamesMediaShowsAutoSaves", "Show autosave states in save state category", true); Check("OEDBSavedGamesMediaShowsQuickSaves", "Show quicksave states in save state category", true); Run("Reset main window size", () => App.MainWin?.ResetSize()); Run("Toggle game scanner view", () => { Scanner.Pinned = !Scanner.Pinned; App.MainWin?.Library_.Side.UpdateScanner(); });
         Group("HUD Bar / Gameplay"); Check("OEShowNotifications", "Show notifications during gameplay", true); Check("UseQuickSaveSlots", "Use quicksave slots"); Check("HUDBarShowQuicksaveState", "Show quicksave in menu"); Check("HUDBarShowAutosaveState", "Show autosave in menu"); Check("HUDBarShowAudioOutput", "Show audio output device in menu"); Check("takeNativeScreenshots", "Take screenshots in native size"); Check("disableScreenshotAspectRatioCorrection", "Disable aspect ratio correction in screenshots"); Check("OEPopoutGameWindowTreatScaleFactorAsPixels", "Change scale menu unit from points to pixels");
-        Pop("Appearance:", "OEHUDBarAppearance", 0, ("Vibrant", 0), ("Dark", 1)); var hex = Kit.PlainText(12); hex.Text = Settings.Get("gameViewBackgroundColor", "#000000"); hex.MaxLength = 9; var swatch = new Border { Width = 24, Height = 20, BorderBrush = C.B(0x777777), BorderThickness = new(1), CornerRadius = new(3) };
-        void Paint() { if (Color.TryParse(hex.Text, out var c)) { swatch.Background = new SolidColorBrush(c); Settings.Set("gameViewBackgroundColor", hex.Text!); } } Paint(); hex.TextChanged += (_, _) => Paint(); Put(T.Block(D("Game View Background color:"), 13, FontWeight.Normal, null, TextAlignment.Right), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { swatch, new Border { Child = hex, Width = 84, Height = 20, Background = ListBg, BorderBrush = C.B(0x555555), BorderThickness = new(1), CornerRadius = new(3), Padding = new(5, 0) } } });
         Group("Controls Setup"); Check("controlsButtonHighlightRollsOver", "Select first field after setting the last"); var num = T.Block(Settings.AdcThreshold.ToString("0.00"), 12); var slider = new MacSlider(0.01, 0.99, 0.01, Settings.AdcThreshold) { Width = 140 }; slider.Changed += v => { num.Text = v.ToString("0.00"); Settings.Set("OESystemResponderADCThreshold", v); }; Put(T.Block(D("Threshold for analog controls bound to buttons:"), 13, FontWeight.Normal, null, TextAlignment.Right), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { slider, num } });
         Group("Save States"); Do("Cleanup autosave state", Library.RemoveAutoSaves); Do("Cleanup Save States", Library.RemoveBroken);
         Group("OpenVGDB"); Button("Update OpenVGDB", async () => { await GameInfo.ForceUpdate(); return null; });
@@ -176,7 +190,9 @@ public sealed class AboutWindow : AppWindow
     public AboutWindow() : base(false)
     {
         Width = 400; Height = 463; WindowStartupLocation = WindowStartupLocation.CenterScreen; Title = L.T("About OpenEmu", "MainMenu"); var bg = Img.Get("about_background"); var c = new Canvas { Children = { new Image { Source = bg.Bmp, Width = 400, Height = 463, Stretch = Stretch.Fill } } }; c.Children.Add(new TrafficLights(this, false, false).At(8, 8));
-        c.Children.Add(T.Block(L.T("Version") + $" {Updates.Current} · Windows & Linux", 12, FontWeight.Normal, C.B(0xC0C0C0), TextAlignment.Center).At(0, 200, 400));
-        var s = T.Block(L.T("Special thanks to everyone that made\\nOpenEmu possible. To find out more\\nabout our contributors, emulator cores,\\ndocumentation, licenses and to issue\\nbugs please visit us on our GitHub.").Replace("\\n", "\n"), 12, FontWeight.Normal, C.B(0xD8D8D8), TextAlignment.Center); c.Children.Add(s.At(20, 256, 360)); var l = T.Block("github.com/OpenEmu", 12, FontWeight.Medium, C.B(0x6CB6FF), TextAlignment.Center); l.Cursor = new Cursor(StandardCursorType.Hand); l.PointerPressed += (_, e) => { e.Handled = true; App.OpenUrl("https://github.com/OpenEmu"); }; c.Children.Add(l.At(100, 380, 200)); DragHandle(c); Body = c; KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
+        c.Children.Add(T.Block(L.T("Version") + $" {Updates.Current} · Windows & Linux", 12, FontWeight.Normal, Dk.B(0xC0C0C0), TextAlignment.Center).At(0, 200, 400));
+        void Link(string text, string url, double y, double size) { var t = T.Block(text, size, FontWeight.Medium, Dk.B(0x6CB6FF), TextAlignment.Center); t.Cursor = new Cursor(StandardCursorType.Hand); t.PointerPressed += (_, e) => { e.Handled = true; App.OpenUrl(url); }; c.Children.Add(t.At(60, y, 280)); }
+        var s = T.Block(L.T("About Thanks"), 12, FontWeight.Normal, Dk.B(0xD8D8D8), TextAlignment.Center); c.Children.Add(s.At(20, 240, 360)); Link("github.com/OpenEmu", "https://github.com/OpenEmu", 346, 12);
+        c.Children.Add(new Border { Height = 1, Background = Dk.B(0xFFFFFF, 0.16) }.At(120, 374, 160)); c.Children.Add(T.Block(L.T("Unofficial Port"), 11.5, FontWeight.Normal, Dk.B(0xD8D8D8), TextAlignment.Center).At(30, 384, 340)); Link("github.com/anilaras/openemu-desktop", App.Repo, 432, 12); DragHandle(c); Body = c; KeyDown += (_, e) => { if (e.Key == Key.Escape) Close(); };
     }
 }

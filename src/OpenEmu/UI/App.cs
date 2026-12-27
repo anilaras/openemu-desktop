@@ -22,12 +22,12 @@ public sealed class App : Application
         // Arayüz dili sistem dilinden farklıysa tarihler de o dilde yazılsın (bölge seçimi sistemden okunduktan sonra).
         _ = Systems.Region; var lang = CultureInfo.GetCultureInfo(L.Lang);
         if (lang.TwoLetterISOLanguageName != CultureInfo.CurrentCulture.TwoLetterISOLanguageName) CultureInfo.CurrentCulture = CultureInfo.DefaultThreadCurrentCulture = CultureInfo.CreateSpecificCulture(L.Lang);
-        RequestedThemeVariant = ThemeVariant.Dark; Styles.Add(new FluentTheme()); Resources["SystemAccentColor"] = Color.FromRgb(0x3E, 0x80, 0xDE); Resources["ContentControlThemeFontFamily"] = T.Family;
+        RequestedThemeVariant = Look.Light ? ThemeVariant.Light : ThemeVariant.Dark; Styles.Add(new FluentTheme()); Resources["SystemAccentColor"] = Color.FromRgb(0x3E, 0x80, 0xDE); Resources["ContentControlThemeFontFamily"] = T.Family;
         // Menüler macOS yoğunluğunda: küçük satırlar, mavi seçim.
         foreach (var (k, v) in new (string, object)[]
         {
             ("MenuFlyoutPresenterBackground", C.B(0x2B2B2B)), ("MenuFlyoutPresenterBorderBrush", C.B(0x555555)), ("MenuFlyoutItemBackgroundPointerOver", C.Accent), ("MenuFlyoutItemBackgroundPressed", C.Accent), ("MenuFlyoutSubItemBackgroundPointerOver", C.Accent), ("MenuFlyoutSubItemBackgroundSubMenuOpened", C.Accent),
-            ("MenuFlyoutItemThemePadding", new Thickness(8, 3, 8, 3)), ("MenuFlyoutPresenterThemePadding", new Thickness(0, 4)), ("OverlayCornerRadius", new CornerRadius(6)), ("ToolTipBackground", C.B(0x2F2F2F)), ("ToolTipBorderBrush", C.B(0x555555)),
+            ("MenuFlyoutItemThemePadding", new Thickness(8, 3, 8, 3)), ("MenuFlyoutPresenterThemePadding", new Thickness(0, 4)), ("OverlayCornerRadius", new CornerRadius(6)), ("ToolTipBackground", C.B(0x2F2F2F)), ("ToolTipBorderBrush", C.B(0x555555)), ("MenuFlyoutItemForegroundPointerOver", Dk.White), ("MenuFlyoutItemForegroundPressed", Dk.White), ("MenuFlyoutSubItemForegroundPointerOver", Dk.White), ("MenuFlyoutSubItemForegroundSubMenuOpened", Dk.White),
         }) Resources[k] = v;
         Styles.Add(new Style(x => x.OfType<MenuItem>()) { Setters = { new Setter(Avalonia.Controls.Primitives.TemplatedControl.FontSizeProperty, 13.0), new Setter(Avalonia.Controls.Primitives.TemplatedControl.FontFamilyProperty, T.Family), new Setter(Layoutable_MinHeight, 22.0) } });
         // macOS gibi: kaydırma çubuğu yalnızca kaydırırken ya da üstüne gelince görünür.
@@ -59,7 +59,7 @@ public sealed class App : Application
                 var frame = new Avalonia.Threading.DispatcherFrame(); var done = Games.CloseCurrent(); Avalonia.Threading.DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromSeconds(10));
                 done.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.Continue = false)); Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame); Log.Write("kapanma isteği: oyun kapatıldı");
             };
-            d.Exit += (_, _) => { EmuThread.Stop(); Importer.Cleanup(); Library.Close(); };
+            d.Exit += (_, _) => { EmuThread.Stop(); Importer.Cleanup(); Library.Close(); if (_restart && Environment.ProcessPath is { } exe) try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }); } catch (Exception e) { Log.Write($"yeniden başlatma: {e.Message}"); } };
             MainWin.Opened += (_, _) => { var files = Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList(); if (files.Count > 0) OpenOnStart(files); if (Settings.AutoInfo && Library.Games.Count > 0) _ = GameInfo.EnsureDatabase(); _ = CoreStore.ResumePending(); if (!Dev.Active) { _ = CoreStore.CheckForUpdates(); _ = Updates.Watch(); } Dev.Run(); };
         }
         base.OnFrameworkInitializationCompleted();
@@ -76,6 +76,12 @@ public sealed class App : Application
         if (_prefs is null) { _prefs = new PreferencesWindow(tab ?? Settings.Get("lastPreferencesTab", PrefTab.Library), sys); _prefs.Closed += (_, _) => _prefs = null; _prefs.Show(); } else { if (tab is { } t) _prefs.Show(t, sys); _prefs.Activate(); }
     }
     public static PreferencesWindow? Prefs => _prefs;
+    static bool _restart;
+    /// <summary>Açılışta okunan ayarlar için: hemen yeniden başlatmayı önerir.</summary>
+    public static async Task OfferRestart(Window? w) { if (await new Alert { Message = L.T("Restart App Hint"), Ok = L.T("Restart Now"), Cancel = L.T("Later") }.Ask(w) == 1) { _restart = true; _prefs?.Close(); MainWin?.Close(); DispatcherTimer_(() => _restart = false); } }
+    static void DispatcherTimer_(Action a) => Avalonia.Threading.DispatcherTimer.RunOnce(a, TimeSpan.FromMinutes(1)); // kapatma sorusunda vazgeçilirse sonraki çıkışta yeniden açılmasın
+    public const string Repo = "https://github.com/anilaras/openemu-desktop";
+    static ToolbarWindow? _toolbar; public static void CustomizeToolbar() { if (_toolbar is not null) { _toolbar.Activate(); return; } _toolbar = new(); _toolbar.Closed += (_, _) => _toolbar = null; if (MainWin is { } w) _toolbar.Show(w); else _toolbar.Show(); }
 
     public static IEnumerable<Control> MainMenu()
     {
@@ -90,14 +96,14 @@ public sealed class App : Application
             M.Item(T_("Launch Game…"), () => _ = Games.OpenAndPlay(w), keys: "Ctrl+O"), M.Item(L.T("New Collection"), () => { w.ShowTab(0); w.Library_.Side.NewCollection(); }, free, keys: "Ctrl+N"), M.Item(T_("Close Window"), () => w.Close(), keys: "Ctrl+W"), M.Sep,
             M.Item(L.T("Add to Library…"), () => _ = Games.OpenFiles(w)), M.Item(L.T("Add Folder to Library…"), () => _ = Games.AddFolder(w)), M.Sep, M.Item(L.T("Show in Finder"), w.RevealSelected, sel.Count > 0, keys: "Ctrl+Shift+R")
         });
-        yield return M.Sub(T_("Edit"), new Control[] { M.Item(T_("Copy"), w.CopySelected, sel.Any(o => o is Game or Screenshot), keys: "Ctrl+C"), M.Item(T_("Delete"), w.DeleteSelected, sel.Count > 0, keys: "Delete"), M.Item(T_("Select All"), w.SelectAll, free && w.Tab < 3, keys: "Ctrl+A"), M.Sep, M.Item(T_("Find…"), w.FocusSearch, free && w.CanSearch, keys: "Ctrl+F") });
+        yield return M.Sub(T_("Edit"), new Control[] { M.Item(T_("Copy"), w.CopySelected, sel.Any(o => o is Game or Screenshot), keys: "Ctrl+C"), M.Item(T_("Paste"), w.PasteCover, free && w.Tab == 0, keys: "Ctrl+V"), M.Item(T_("Delete"), w.DeleteSelected, sel.Count > 0, keys: "Delete"), M.Item(T_("Select All"), w.SelectAll, free && w.Tab < 3, keys: "Ctrl+A"), M.Sep, M.Item(T_("Find…"), w.FocusSearch, free && w.CanSearch, keys: "Ctrl+F") });
         var list = w.Library_.ListMode; var has = free && w.Library_.HasGames;
         yield return M.Sub(T_("View"), new Control[]
         {
             M.Item(T_("as Grid"), () => w.SetList(false), has, w.Tab == 0 && !list, keys: "Ctrl+1"), M.Item(T_("as List"), () => w.SetList(true), has, w.Tab == 0 && list, keys: "Ctrl+2"), M.Sep
         }.Concat(new[] { "Library", "Save States", "Screenshots", "Homebrew" }.Select((k, i) => (Control)M.Item(L.T("Toolbar: " + k), () => w.ShowTab(i), free, w.Tab == i, keys: $"Ctrl+{i + 3}"))).Concat(new Control[]
         {
-            M.Sep, M.Item(T_("Show ROM Names"), () => Settings.ShowTitles = !Settings.ShowTitles, free, !Settings.ShowTitles), M.Sep, M.Item(T_("Float on Top"), () => Settings.OnTop = !Settings.OnTop, check: Settings.OnTop),
+            M.Sep, M.Item(T_("Show ROM Names"), () => Settings.ShowTitles = !Settings.ShowTitles, free, !Settings.ShowTitles), M.Sep, M.Item(L.T("Show Touch Bar"), () => TouchBar.Enabled = !TouchBar.Enabled, check: TouchBar.Enabled), M.Item(L.T("Customize Toolbar…"), CustomizeToolbar, free), M.Sep, M.Item(T_("Float on Top"), () => Settings.OnTop = !Settings.OnTop, check: Settings.OnTop),
             M.Item(T_("Fullscreen"), () => { if (gv is not null) gv.ToggleFullScreen(); else w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized; }, keys: "F11"), M.Item(T_("Undock Game Window"), () => gv!.Undock(), gv is { Embedded: true })
         }));
         var play = gv is not null; var slots = Settings.QuickSlots; Control Quick(string t, bool load) => slots ? M.Sub(T_(t), Enumerable.Range(1, 9).Select(n => M.Item(L.F("Slot %ld", n), () => gv!.Quick(n, load), keys: (load ? "Ctrl+Shift+" : "Ctrl+") + n)), play) : M.Item(T_(t), () => gv!.Quick(0, load), play && (!load || Library.Special(gv!.Session.Game, SaveState.QuickName) is not null), keys: load ? "Ctrl+L" : "Ctrl+S");
@@ -108,7 +114,7 @@ public sealed class App : Application
             M.Item(T_("Always Hide HUD"), () => gv!.ToggleHud(), play, gv?.HudHidden == true, keys: "Ctrl+Shift+H"), M.Sep, M.Item(L.T(gv?.Session.Paused == true ? "Resume Game" : "Pause Game"), () => gv!.TogglePause(), play, keys: "Ctrl+P"), M.Item(L.T("Restart Game"), () => gv!.Restart(), play), M.Item(L.T("Quit Game"), () => _ = gv!.RequestClose(), play)
         });
         yield return M.Sub(T_("Window"), new Control[] { M.Item(T_("Minimize"), () => w.WindowState = WindowState.Minimized, keys: "Ctrl+M"), M.Item(T_("Zoom"), () => w.WindowState = w.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized) });
-        yield return M.Sub(T_("Help"), new Control[] { M.Item(T_("User Guide"), () => OpenUrl("https://github.com/OpenEmu/OpenEmu/wiki/User-guide")), M.Item(T_("Release Notes"), () => OpenUrl("https://github.com/OpenEmu/OpenEmu/wiki/Release-notes")), M.Item(T_("OpenEmu Web Site"), () => OpenUrl("https://openemu.org/")), M.Sep, M.Item(T_("Submit Feedback"), () => OpenUrl("https://github.com/OpenEmu/OpenEmu/issues")) });
+        yield return M.Sub(T_("Help"), new Control[] { M.Item(T_("User Guide"), () => OpenUrl("https://github.com/OpenEmu/OpenEmu/wiki/User-guide")), M.Item(T_("Release Notes"), () => OpenUrl(Repo + "/releases")), M.Item(T_("OpenEmu Web Site"), () => OpenUrl("https://openemu.org/")), M.Item(L.T("This Port on GitHub"), () => OpenUrl(Repo)), M.Sep, M.Item(T_("Submit Feedback"), () => OpenUrl(Repo + "/issues")) });
         yield return M.Sep; yield return M.Item(T_("Quit OpenEmu"), () => w.Close(), keys: "Ctrl+Q");
     }
     static void ShowAbout() { if (_about is null) { _about = new(); _about.Closed += (_, _) => _about = null; _about.Show(); } else _about.Activate(); }

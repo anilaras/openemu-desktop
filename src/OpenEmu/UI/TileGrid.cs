@@ -124,9 +124,9 @@ public sealed class TileGrid : Surface
     {
         var r = ImageRect(cell, t); var sel = Selection.Contains(t.Key); var bmp = Thumbs.Get(t.Image);
         if (ReferenceEquals(_drop, t.Key)) c.DrawRectangle(C.B(0x3E80DE, 0.35), new Pen(C.Accent, 4), r.Inflate(4), 3, 3);
-        else if (sel) c.DrawRectangle(null, new Pen(active ? C.B(0x5293EC) : C.B(0xA6A6A6), 4), r.Inflate(4), 3, 3);
-        c.DrawRectangle(C.B(0x1A1A1A), null, new RoundedRect(r), Shadow);
-        if (bmp is not null) { c.DrawImage(bmp, new Rect(bmp.Size), r); c.FillRectangle(C.B(0xFFFFFF, 0.22), new Rect(r.X, r.Y, r.Width, 1)); }
+        else if (sel) c.DrawRectangle(null, new Pen(active ? Dk.B(0x5293EC) : Dk.B(0xA6A6A6), 4), r.Inflate(4), 3, 3);
+        c.DrawRectangle(Dk.B(0x1A1A1A), null, new RoundedRect(r), Shadow);
+        if (bmp is not null) { c.DrawImage(bmp, new Rect(bmp.Size), r); c.FillRectangle(Dk.B(0xFFFFFF, 0.22), new Rect(r.X, r.Y, r.Width, 1)); }
         else
         {
             var art = Img.Get("missing_artwork"); using (c.PushClip(r)) for (var y = Math.Floor(r.Y / 4) * 4; y < r.Bottom; y += 4) /* ortak faz: çizgiler her satırda aynı görünür */ art.Draw(c, new Rect(r.X, y, r.Width, 4));
@@ -134,7 +134,7 @@ public sealed class TileGrid : Surface
         if (t.Missing)
         {
             c.FillRectangle(C.B(0xFD0000, 0.4), r); var s = r.Width * 0.45; var p = r.Center;
-            using (c.PushTransform(Matrix.CreateTranslation(p.X, p.Y))) { var g = Geometry.Parse(FormattableString.Invariant($"M 0,{-s * .45} L {s * .5},{s * .42} L {-s * .5},{s * .42} Z")); c.DrawGeometry(C.B(0xF2F2F2), new Pen(C.B(0xF2F2F2), 4, lineJoin: PenLineJoin.Round), g); }
+            using (c.PushTransform(Matrix.CreateTranslation(p.X, p.Y))) { var g = Geometry.Parse(FormattableString.Invariant($"M 0,{-s * .45} L {s * .5},{s * .42} L {-s * .5},{s * .42} Z")); c.DrawGeometry(Dk.B(0xF2F2F2), new Pen(Dk.B(0xF2F2F2), 4, lineJoin: PenLineJoin.Round), g); }
             T.Draw(c, "!", s * 0.6, FontWeight.Bold, C.B(0xC01818), new Rect(p.X - 30, p.Y - s * 0.32, 60, s * 0.8), TextAlignment.Center);
         }
         if (t.Busy)
@@ -286,6 +286,7 @@ public sealed class TileGrid : Surface
         InvalidateVisual();
     }
 
+    internal Point DevCenter(object key) { var i = IndexOf(key); return ImageRect(CellOf(i), _flat[i]).Center; }
     /// <summary>Verilen noktadaki öğe (dosya bırakma için).</summary>
     public object? KeyAt(Point p) => Hit(p) is var i and >= 0 ? _flat[i].Key : null;
 }

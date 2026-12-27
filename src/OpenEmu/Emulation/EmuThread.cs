@@ -60,7 +60,7 @@ public static unsafe class EmuThread
         try
         {
             SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-            SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1");
+            SDL_SetHint(SDL_HINT_NO_SIGNAL_HANDLERS, "1"); SDL_SetHint("SDL_JOYSTICK_HIDAPI_WII"u8, "1"u8); // Wii Remote / Wii U Pro (varsayılan kapalı)
             SDL_SetHint("SDL_JOYSTICK_THREAD"u8, "1"u8);
             if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_GAMEPAD)) Log.Write($"SDL gamepad: {SDL_GetError()}");
 

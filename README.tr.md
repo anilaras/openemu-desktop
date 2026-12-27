@@ -31,10 +31,13 @@ Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yo
 - **DOS:** oyunun klasörünü ya da zip dosyasını sürükle. Tek bir `.exe`/`.com` bırakırsan kopyalanmaz, bulunduğu yerden çalışır.
 - **Amiga:** Kickstart olmadan yerleşik AROS ile açılır; oyunların çoğu Kickstart ister (Tercihler → Sistem Dosyaları).
 - **Disk değiştirme (Amiga, DOS, Commodore 64):** oyun başka disk isteyince oyun çubuğundaki dişli menüsünde Diskler'den seç.
-  `Oyun (Disk 1 of 3).adf` gibi adlandırılmış disketler, tek zip içindeyken de, birlikte listelenir. Başka bir dosya için Disk Tak….
+  `Oyun (Disk 1 of 3).adf` gibi adlandırılmış disketler, tek zip içindeyken de, birlikte listelenir. Başka bir disk, kaset ya da kartuş için dişli menüsündeki Kartuş/Disk/Kaset Tak….
 - **Aksesuarlar:** Mac çekirdeklerindeki gibi, ışın tabancası, fare, çoklayıcı, altı düğmeli ya da 3D kol isteyen oyunlara bunlar kendiliğinden
   takılır (NES, SNES, Mega Drive, Master System, 32X, PlayStation, Saturn). Fare nişan alır, sol tık ateşler, sağ tık şarjör ya da ikinci düğmedir.
 - **Birden çok diskli PlayStation ve Saturn oyunları:** bütün diskleri ekle (`Oyun (Disc 1).cue`, `Oyun (Disc 2).cue`…); dişli menüsündeki Diskler'den değiştir.
+- **Kapaklar:** oyuna sağ tıklayıp Kapağı Google'da Ara…'yı seç; arama tarayıcında açılır, orada kopyaladığın resim kapak olur. Kopyaladığın bir resmi
+  Ctrl+V ile yapıştırabilir ya da klasörden, tarayıcıdan kapağın üstüne sürükleyebilirsin.
+- **Wii Remote:** Tercihler → Kontroller sayfasındaki Girdi menüsünden Wiimote ekle… ile eşleştirilir (Bluetooth gerekir; Linux'ta `bluetoothctl`).
 - **3DS:** yalnızca şifresi çözülmüş oyunlar açılır. Dokunmatik ekran faredir.
 - **Wii:** varsayılan kumanda Wii Remote + Nunchuk; oyun menüsünden değiştirilir. Oyun kolu yoksa işaretçi faredir, sol tık A, sağ tık B.
   Linux'ta Dolphin `libusb` ister (çoğu masaüstünde kuruludur; yoksa `sudo apt install libusb-1.0-0`).
@@ -63,7 +66,8 @@ Klavyeli sistemlerde (DOS, Amiga, Commodore 64, MSX, Atari 8-bit) tuşların tü
 (ör. hızlı kayıt Ctrl+Shift+S). F5, F9, F12, Boşluk ve Backspace kısayolları bu sistemlerde kapalıdır. DOS ve Amiga'da oyun görüntüsüne
 tıklayınca fare oyuna kilitlenir, **Ctrl+F10** bırakır (dişli menüsünden kapatılabilir).
 
-Menülerde Alt'a basılı tutunca "Yükle" yerine "Sil" çıkar. Tercihler penceresinde ↑↑↓↓←→←→BA gizli "Secrets" sayfasını açar.
+Menülerde Alt'a basılı tutunca "Yükle" yerine "Sil" çıkar. macOS'te gizli kodla açılan ayarlar
+Tercihler'in Görünüm ve Gelişmiş sayfalarındadır.
 
 ## Dosyalar nerede?
 
@@ -109,15 +113,15 @@ Yeni sürüm: `tools/publish.ps1` ile paketleri üret, Releases bölümünde bir
 
 ## Orijinalden farklar
 
-- OpenEmu'nun kendi çekirdekleri yerine libretro çekirdekleri kullanılır. "Select Display Mode" menüsünün yerini çekirdeğin kendi ayarları alır;
-  macOS sürümünün kayıt durumları bu sürümde yüklenmez.
+- OpenEmu'nun kendi çekirdekleri yerine libretro çekirdekleri kullanılır; macOS sürümünün kayıt durumları bu sürümde yüklenmez.
 - macOS gölgelendiricileri yerine yedi hazır filtre vardır; parametreler ve ön ayarlar çalışır, `.oeshaderplugin` dosyaları çalışmaz.
 - Çekirdek güncellemeleri kendiliğinden kurulmaz, Çekirdekler sayfasında "Update" (birden çoksa "Update All") düğmesi çıkar; yeni derleme eski kayıtları bozabilir.
 - Yazı tipi Apple'ın San Francisco'su yerine ona çok yakın olan Inter'dir (SF, Apple dışında dağıtılamaz).
 - Menü çubuğu yerine kenar çubuğunun altında dişli menüsü bulunur. Açılıştaki Quartz animasyonunun yerinde yıldızlı bir geçiş vardır.
-- Yalnızca koyu görünüm ve ahşap kontroller sayfası vardır (macOS'te gizli ayarlardan açık renk ve saydam seçilebiliyor).
+- Açık ve koyu görünüm arasındaki değişiklik yeniden başlatınca geçerli olur.
+- Paylaş menüsü Windows'ta sistemin paylaşma penceresini açar; Linux'ta onun yerine e-posta, kopyalama ve kaydetme vardır.
+- Touch Bar düğmeleri pencerenin altında bir şerit olarak gösterilir (Görünüm → Touch Bar'ı Göster); varsayılan olarak kapalıdır.
 - Geri sarma, durum kaydı pahalı olan çekirdeklerde (3DS, GameCube, Wii…) kapalıdır.
-- Bulunmayanlar: kartuş/kaset değiştirme menüsü (Insert Cart/Disk/Tape), paylaşım menüsü, araç çubuğunu özelleştirme, Wiimote eşleştirme, Touch Bar.
 
 ## Lisans
 
