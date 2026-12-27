@@ -11,14 +11,14 @@ public static class Program
     public static int Main(string[] args)
     {
         if (args is [Emulation.CoreHost.Arg, var pipe, var input]) return Emulation.CoreHost.Run(pipe, input); // çekirdeği çalıştıran yardımcı süreç
-        App.Args = args;
+        if (Instance.HandOver(args)) return 0; App.Args = args;
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Write($"beklenmeyen hata: {e.ExceptionObject}");
         TaskScheduler.UnobservedTaskException += (_, e) => { Log.Write($"görev hatası: {e.Exception}"); e.SetObserved(); };
         if (OperatingSystem.IsLinux()) UseSessionFallback();
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
 
-    public static AppBuilder BuildAvaloniaApp() => AppBuilder.Configure<App>().UsePlatformDetect().WithInterFont().With(new X11PlatformOptions { WmClass = "openemu" }).LogToTrace();
+    public static AppBuilder BuildAvaloniaApp() => AdaptiveSync.Configure(AppBuilder.Configure<App>()).UsePlatformDetect().WithInterFont().With(new X11PlatformOptions { WmClass = "openemu" }).LogToTrace();
 
     /// <summary>
     /// Avalonia, X11 oturum yönetimi kapalı olsa bile libICE/libSM ister. Bu kütüphaneler sistemde yoksa

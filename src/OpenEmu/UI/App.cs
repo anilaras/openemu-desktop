@@ -51,7 +51,15 @@ public sealed class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime d)
         {
-            Library.Open(); EmuThread.Start(); d.ShutdownMode = ShutdownMode.OnMainWindowClose; d.MainWindow = MainWin = new MainWindow();
+            var error = ""; if (!LibraryChooser.Needed && LibraryChooser.TryOpen(null, out error)) Begin(d);
+            else { d.ShutdownMode = ShutdownMode.OnExplicitShutdown; Avalonia.Threading.Dispatcher.UIThread.Post(async () => { if (await LibraryChooser.Run(error)) { Begin(d); MainWin!.Show(); } else { Instance.Release(); d.Shutdown(); } }); }
+        }
+        base.OnFrameworkInitializationCompleted();
+    }
+
+    static void Begin(IClassicDesktopStyleApplicationLifetime d)
+    {
+            EmuThread.Start(); d.ShutdownMode = ShutdownMode.OnMainWindowClose; d.MainWindow = MainWin = new MainWindow();
             // Windows kapanırken ya da kurulum programı güncellerken: soru sorulmaz, açık oyun otomatik kaydedilip kapatılır.
             d.ShutdownRequested += (_, _) =>
             {
@@ -59,10 +67,15 @@ public sealed class App : Application
                 var frame = new Avalonia.Threading.DispatcherFrame(); var done = Games.CloseCurrent(); Avalonia.Threading.DispatcherTimer.RunOnce(() => frame.Continue = false, TimeSpan.FromSeconds(10));
                 done.ContinueWith(_ => Avalonia.Threading.Dispatcher.UIThread.Post(() => frame.Continue = false)); Avalonia.Threading.Dispatcher.UIThread.PushFrame(frame); Log.Write("kapanma isteği: oyun kapatıldı");
             };
-            d.Exit += (_, _) => { EmuThread.Stop(); Importer.Cleanup(); Library.Close(); if (_restart && Environment.ProcessPath is { } exe) try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }); } catch (Exception e) { Log.Write($"yeniden başlatma: {e.Message}"); } };
-            MainWin.Opened += (_, _) => { var files = Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList(); if (files.Count > 0) OpenOnStart(files); if (Settings.AutoInfo && Library.Games.Count > 0) _ = GameInfo.EnsureDatabase(); _ = CoreStore.ResumePending(); if (!Dev.Active) { _ = CoreStore.CheckForUpdates(); _ = Updates.Watch(); } Dev.Run(); };
-        }
-        base.OnFrameworkInitializationCompleted();
+            d.Exit += (_, _) => { Instance.Release(); EmuThread.Stop(); Importer.Cleanup(); Library.Close(); if (_restart && Environment.ProcessPath is { } exe) try { Process.Start(new ProcessStartInfo(exe) { UseShellExecute = false }); } catch (Exception e) { Log.Write($"yeniden başlatma: {e.Message}"); } };
+            MainWin.Opened += (_, _) => { var files = Args.Where(a => File.Exists(a) || Directory.Exists(a)).Select(Path.GetFullPath).ToList(); if (files.Count > 0) OpenOnStart(files); Instance.Attach(f => Avalonia.Threading.Dispatcher.UIThread.Post(() => Received(f))); if (Settings.AutoInfo && Library.Games.Count > 0) _ = GameInfo.EnsureDatabase(); _ = CoreStore.ResumePending(); if (!Dev.Active) { _ = CoreStore.CheckForUpdates(); _ = Updates.Watch(); } Dev.Run(); };
+    }
+
+    /// <summary>İkinci kez açılmak istendi: pencere öne gelir, verilen oyunlar burada açılır.</summary>
+    static void Received(string[] files)
+    {
+        if (MainWin is not { } w) return; if (Dev.Active) Log.Write($"TEST ikinci kopyadan: {string.Join(" | ", files)}"); if (files.Length == 0 && Games.CurrentView is { Embedded: false } gv) { gv.Raise(); return; }
+        if (w.WindowState == WindowState.Minimized) w.WindowState = WindowState.Normal; w.Activate(); if (files.Length > 0) OpenOnStart(files.ToList());
     }
 
     /// <summary>Dosya ilişkilendirmesiyle / komut satırından açılan tek oyun başlatılır; kütüphanede yoksa önce içe aktarılıp sorulur.</summary>

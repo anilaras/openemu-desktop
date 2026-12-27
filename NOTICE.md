@@ -27,6 +27,7 @@ Commodore 64, Jaguar, MSX, PlayStation 2, Pokémon mini, Supervision and VMU, an
 | Avalonia | MIT |
 | SkiaSharp / Skia | MIT / BSD-3-Clause |
 | SDL 3 (through ppy.SDL3-CS) | zlib / MIT |
+| SharpCompress (7z, rar, tar) | MIT |
 | SQLite | public domain |
 | ICU (Linux package) | Unicode License |
 | Inter typeface | SIL Open Font License 1.1 |

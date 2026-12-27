@@ -38,6 +38,12 @@ Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yo
 - **Kapaklar:** oyuna sağ tıklayıp Kapağı Google'da Ara…'yı seç; arama tarayıcında açılır, orada kopyaladığın resim kapak olur. Kopyaladığın bir resmi
   Ctrl+V ile yapıştırabilir ya da klasörden, tarayıcıdan kapağın üstüne sürükleyebilirsin.
 - **Wii Remote:** Tercihler → Kontroller sayfasındaki Girdi menüsünden Wiimote ekle… ile eşleştirilir (Bluetooth gerekir; Linux'ta `bluetoothctl`).
+- **Arşivler:** oyunlar zip, 7z, rar, tar, gz ve tgz içinde olabilir. Cue/gdi dosyası bozuk ya da ECM ile sıkıştırılmış diskler nedeniyle birlikte bildirilir.
+- **Çift tıklayıp açma:** Windows kurulumu (kutuyu işaretle) ve Linux'taki `install.sh`, `.nes`, `.sfc` gibi oyun dosyalarını, başka bir program açmıyorsa
+  OpenEmu'ya bağlar. Yalnızca oyunlarda kullanılmayan dosyalara (zip, iso, bin…) dokunulmaz; Windows'ta bunların Birlikte aç listesinde OpenEmu da bulunur.
+- **Birden çok kol:** her kol, başkası çıkarılsa da oyuncu numarasını korur. Bir kolu başka oyuncuya vermek için Tercihler → Kontroller'de oyuncuyu, sonra
+  Girdi menüsünden kolu seç. Kol koparsa ya da pili azalırsa oyun durur ve haber verir.
+- **Birden çok kitaplık:** OpenEmu açılırken Alt'a basılı tutarsan kitaplık seçebilir ya da yenisini oluşturabilirsin. Kitaplığın sürücüsü takılı değilse de aynı soru çıkar.
 - **3DS:** yalnızca şifresi çözülmüş oyunlar açılır. Dokunmatik ekran faredir.
 - **Wii:** varsayılan kumanda Wii Remote + Nunchuk; oyun menüsünden değiştirilir. Oyun kolu yoksa işaretçi faredir, sol tık A, sağ tık B.
   Linux'ta Dolphin `libusb` ister (çoğu masaüstünde kuruludur; yoksa `sudo apt install libusb-1.0-0`).
@@ -86,7 +92,7 @@ powershell -File tools\publish.ps1        # dist\ altına iki platformun paketle
   `--core-host` ile açılır); arayüzle boru ve paylaşılan bellek üzerinden konuşur (`Ipc.cs`). Çekirdek çökerse yalnızca oyun kapanır
 - `src/OpenEmu/Input`: tuş atamaları
 - `src/OpenEmu/UI`: arayüz (XAML yok; denetimler kendini çizer)
-- `tools/build-assets.ps1`: orijinal uygulamadan görselleri, sistem tanımlarını ve çevirileri çıkarır
+- `tools/build-assets.ps1`: orijinal uygulamadan görselleri, sistem tanımlarını ve çevirileri çıkarır. Yalnızca bu porta ait metinler `Assets/Strings/<dil>.Own.strings` dosyalarındadır (İngilizce ve Türkçe: `Core/Foundation.cs`)
 - `tools/new-systems`: OpenEmu'da olmayan sistemlerin çizimleri (SVG) ve bunlardan sistem klasörlerini üreten `build.ps1`
 
 ### Test
@@ -114,7 +120,9 @@ Yeni sürüm: `tools/publish.ps1` ile paketleri üret, Releases bölümünde bir
 ## Orijinalden farklar
 
 - OpenEmu'nun kendi çekirdekleri yerine libretro çekirdekleri kullanılır; macOS sürümünün kayıt durumları bu sürümde yüklenmez.
-- macOS gölgelendiricileri yerine yedi hazır filtre vardır; parametreler ve ön ayarlar çalışır, `.oeshaderplugin` dosyaları çalışmaz.
+- macOS'teki 19 filtrenin hepsi, ayrıca CRT, LCD, Scale2x ve Scanlines vardır. Aynı adlarla bu uygulama için yeniden yazıldılar; görünümleri yakındır ama birebir aynı değildir,
+  parametreleri de farklıdır. Ön ayarlar çalışır, `.oeshaderplugin` dosyaları çalışmaz.
+- Uyarlanır yenileme (Tercihler → Oynanış) deneyseldir: değişken yenilemeli bir ekranda denenmedi. Linux'ta X11 ve bunu destekleyen bir sürücü ister.
 - Çekirdek güncellemeleri kendiliğinden kurulmaz, Çekirdekler sayfasında "Update" (birden çoksa "Update All") düğmesi çıkar; yeni derleme eski kayıtları bozabilir.
 - Yazı tipi Apple'ın San Francisco'su yerine ona çok yakın olan Inter'dir (SF, Apple dışında dağıtılamaz).
 - Menü çubuğu yerine kenar çubuğunun altında dişli menüsü bulunur. Açılıştaki Quartz animasyonunun yerinde yıldızlı bir geçiş vardır.

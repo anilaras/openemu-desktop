@@ -98,7 +98,7 @@ public sealed class GameSession
     /// <summary>Oyuna göre takılan aksesuarlar.</summary>
     public Accessories Fit { get; private init; } = null!;
     bool IsWii => System.ShortId == "wii";
-    uint[] Ports() => CoreInfo.Id == "a5200" ? new uint[] { 257, 1 } : IsWii ? Enumerable.Range(0, 4).Select(p => p < Math.Max(1, EmuThread.Connected.Count) ? WiiRemote : 0).ToArray() : Fit.Ports;
+    uint[] Ports() => CoreInfo.Id == "a5200" ? new uint[] { 257, 1 } : IsWii ? Enumerable.Range(0, 4).Select(p => p < EmuThread.Connected.Select(c => c.Player).Append(1).Max() ? WiiRemote : 0).ToArray() : Fit.Ports;
     // Oyun kolu yoksa Wii işaretçisini fare yönetir.
     Dictionary<string, string> Defaults() => CoreInfo.Id == "virtualjaguar" ? new() { ["virtualjaguar_p1_numpad_to_kb"] = "numbers" }
         // Yerleşik AROS ROM'u ikiden çok sürücüyle açılmıyor; Kickstart yoksa disketler tek sürücüde değiştirilir.

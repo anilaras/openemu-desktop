@@ -129,7 +129,7 @@ public static class Games
 
     public static async Task<List<string>> Pick(Window w, bool many, IEnumerable<string>? ext = null, string label = "Games Files")
     {
-        var types = new List<FilePickerFileType>(); if (ext is not null) types.Add(new(L.T(label)) { Patterns = ext.Append("zip").Distinct().Select(e => "*." + e).ToList() }); types.Add(new(L.T("All Files")) { Patterns = new[] { "*" } });
+        var types = new List<FilePickerFileType>(); if (ext is not null) types.Add(new(L.T(label)) { Patterns = ext.Concat(ArchiveFile.Extensions).Distinct().Select(e => "*." + e).ToList() }); types.Add(new(L.T("All Files")) { Patterns = new[] { "*" } });
         var r = await w.StorageProvider.OpenFilePickerAsync(new() { AllowMultiple = many, FileTypeFilter = types }); return r.Select(f => f.TryGetLocalPath()).OfType<string>().ToList();
     }
     public static async Task OpenFiles(Window w) { var f = await Pick(w, true, Systems.AllExtensions); if (f.Count > 0) Importer.Import(f, App.MainWin?.Library_.Side.Selected as GameSystem); }
@@ -153,10 +153,13 @@ public static class Games
         var text = string.Join("\n\n", list.GroupBy(f => f.Kind).OrderBy(g => g.Key).Select(g => g.Key switch
         {
             Importer.FailKind.AlreadyInLibrary => L.T("Already in library:") + string.Concat(g.Select(f => "\n• " + L.F("\"%@\" in %@", f.File, f.Detail))), Importer.FailKind.NoSystem => L.T("No valid system detected:") + string.Concat(g.Select(f => $"\n• \"{f.File}\"")),
-            Importer.FailKind.EmptyFile => L.T("Contains no data:") + string.Concat(g.Select(f => $"\n• \"{f.File}\"")), Importer.FailKind.MissingFiles => L.T("Missing referenced file:") + string.Concat(g.Select(f => $"\n• \"{f.File}\"\n   - " + L.F("NOT FOUND: \"%@\"", f.Detail))),
+            Importer.FailKind.EmptyFile => Names("Contains no data:", g), Importer.FailKind.Compressed => Names("Must not be compressed:", g), Importer.FailKind.NotText => Names("Not plain text:", g), Importer.FailKind.NoPermission => Names("No permission to open:", g),
+            Importer.FailKind.BadCue => Names("Invalid cue sheet format:", g), Importer.FailKind.BadGdi => Names("Invalid gdi format:", g), Importer.FailKind.Ecm => Names("ECM compressed binary detected.", g) + "\n" + L.T("ECM compressed binaries cannot be imported. Please read the disc importing guide."), Importer.FailKind.MissingFiles => L.T("Missing referenced file:") + string.Concat(g.Select(f => $"\n• \"{f.File}\"\n   - " + L.F("NOT FOUND: \"%@\"", f.Detail))),
             _ => L.T("Unreadable") + string.Concat(g.Select(f => $"\n• \"{f.File}\"\n   {f.Detail}"))
         }));
-        if (await new Alert { Message = L.T("Files failed to import."), Info = text, Ok = L.T("View Guide in Browser"), Cancel = L.T("Dismiss") }.Ask(App.MainWin) == 1) App.OpenUrl("https://github.com/OpenEmu/OpenEmu/wiki/User-guide:-Importing");
+        var disc = list.All(f => f.Kind is Importer.FailKind.MissingFiles or Importer.FailKind.NotText or Importer.FailKind.BadCue or Importer.FailKind.BadGdi or Importer.FailKind.Ecm);
+        if (await new Alert { Message = L.T("Files failed to import."), Info = text, Ok = L.T("View Guide in Browser"), Cancel = L.T("Dismiss") }.Ask(App.MainWin) == 1) App.OpenUrl("https://github.com/OpenEmu/OpenEmu/wiki/User-guide:-" + (disc ? "CD-based-games" : "Importing"));
+        static string Names(string key, IEnumerable<Importer.Failure> l) => L.T(key) + string.Concat(l.Select(f => $"\n• \"{f.File}\"" + (f.Detail.Length > 0 && f.Detail != f.File ? $"\n   - {f.Detail}" : "")));
     }
 
     static async Task Consolidate(IReadOnlyList<Game> gs)

@@ -15,7 +15,7 @@ public enum PrefTab { Library, Gameplay, Controls, Appearance, Cores, Bios, Secr
 
 public sealed class PreferencesWindow : AppWindow
 {
-    static readonly (string Key, string Icon, double W, double H)[] AllTabs = { ("Library", "library_tab_icon", 620, 400), ("Gameplay", "gameplay_tab_icon", 540, 202), ("Controls", "controls_tab_icon", 755, 450), ("Appearance", "", 540, 262), ("Cores", "cores_tab_icon", 500, 450), ("System Files", "bios_tab_icon", 500, 450), ("Advanced", "debug_tab_icon", 560, 500) };
+    static readonly (string Key, string Icon, double W, double H)[] AllTabs = { ("Library", "library_tab_icon", 620, 400), ("Gameplay", "gameplay_tab_icon", 540, 272), ("Controls", "controls_tab_icon", 755, 450), ("Appearance", "", 540, 262), ("Cores", "cores_tab_icon", 500, 450), ("System Files", "bios_tab_icon", 500, 450), ("Advanced", "debug_tab_icon", 560, 500) };
     /// <summary>macOS'ta Konami koduyla açılan gizli "Secrets" sayfası burada her zaman görünen "Gelişmiş" sayfasıdır; kod (↑↑↓↓←→←→BA) yine çalışır.</summary>
     static (string Key, string Icon, double W, double H)[] Tabs => AllTabs;
     static double[] TabWidths => Tabs.Select(t => Math.Max(50, Math.Ceiling(T.Width(L.T(t.Key), 11, FontWeight.Medium)) + 13)).ToArray();
@@ -94,7 +94,8 @@ static class Panes
     {
         var g = Form(140); MacCheck K(string t, bool v, Action<bool> set) => new(O(t), v, set);
         Row(g, O("Window Management:"), new StackPanel { Spacing = 3.5, Children = { K("Always use popout gameplay window", Settings.ForcePopout, v => Settings.ForcePopout = v), K("Always launch games fullscreen", Settings.FullScreen, v => Settings.FullScreen = v), K("Always pause gameplay when in background", Settings.BackgroundPause, v => Settings.BackgroundPause = v), K("Always snap popout gameplay window to integer scale", Settings.IntegerScale, v => Settings.IntegerScale = v), K("Always float popout gameplay window on top", Settings.OnTop, v => Settings.OnTop = v), K("Allow playing with controllers when in background", Settings.BackgroundControllers, v => Settings.BackgroundControllers = v) } });
-        PopupButton? p = null; p = new PopupButton(() => Filters.Names.Where(Filters.Available).Select(n => (Control)M.Item(n, () => { Shaders.SetGlobal(n); p!.Set(n); }, check: n == Settings.Shader))) { Width = 220 }; p.Set(Settings.Shader); Row(g, O("Shader:"), p, 10); return new Panel { Background = Bg, Children = { g } };
+        PopupButton? p = null; p = new PopupButton(() => Filters.Names.Where(Filters.Available).Select(n => (Control)M.Item(n, () => { Shaders.SetGlobal(n); p!.Set(n); }, check: n == Settings.Shader))) { Width = 220 }; p.Set(Settings.Shader); Row(g, O("Shader:"), p, 10);
+        Row(g, "", new MacCheck(L.T("Adaptive Sync"), AdaptiveSync.Enabled, v => { AdaptiveSync.Enabled = v; if (OperatingSystem.IsWindows()) _ = App.OfferRestart(App.Prefs); }), 8); return new Panel { Background = Bg, Children = { g } };
     }
 
     static TextBlock Cell(string s, double size, FontWeight w, IBrush b) { var t = T.Block(s, size, w, b); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; return t; }

@@ -95,11 +95,9 @@ public static class Library
         return r.StartsWith("..") || Path.IsPathRooted(r) ? p : r.Replace('\\', '/');
     }
 
-    public static void Open()
+    public static void Open(string root)
     {
-        Root = Settings.Get("databasePath", Paths.DefaultLibrary);
-        try { Paths.Ensure(Root); }
-        catch (Exception e) { Log.Write($"kütüphane açılamadı ({Root}): {e.Message}"); Root = Paths.Ensure(Paths.DefaultLibrary); }
+        Root = Paths.Ensure(root);
         foreach (var d in new[] { RomsDir, ArtworkDir, StatesDir, ShotsDir, BatteryDir }) Paths.Ensure(d);
         AllGames.Name = L.T("All Games"); Recent.Name = L.T("Recently Added");
 
@@ -353,9 +351,9 @@ public static class Library
                     progress?.Report((i + 1.0) / files.Length);
                 }
             });
-            Settings.Set("databasePath", newRoot);
+            Settings.Set("databasePath", newRoot); old = newRoot;
         }
-        finally { Open(); NotifyChanged(); }
+        finally { Open(old); NotifyChanged(); }
     }
 }
 

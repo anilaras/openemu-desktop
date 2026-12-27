@@ -22,8 +22,9 @@ public sealed class ControlsPane : Canvas
     {
         Width = W; Height = H; ClipToBounds = true; var id = Settings.Get("controlsSystem", ""); _player = Math.Max(1, Settings.Get("lastControlsPlayer", 1)); if (!Settings.Get("OEKeyboardBindingsIsSelectedKey", true)) _pad = EmuThread.Connected.FirstOrDefault(p => p.Player == _player)?.Id; _sys = sys ?? Systems.Get(id) ?? Systems.Get("openemu.system.nes") ?? Systems.All[0]; if (!_sys.Enabled && sys is null) _sys = Systems.Enabled.FirstOrDefault() ?? _sys;
         _sysPop = new(() => Systems.Enabled.Select(s => (Control)M.Item(s.Name, () => SetSystem(s), check: false, icon: Img.Load(s.IconPath))), Wood);
-        _playerPop = new(() => Enumerable.Range(1, _sys.Players).Select(p => (Control)M.Item(L.F("Player %ld", p), () => { _player = p; Settings.Set("lastControlsPlayer", p); Sync(); }, check: p == _player)), Wood);
-        _inputPop = new(() => EmuThread.Connected.Select(p => (Control)M.Item(p.Name, () => UsePad(p.Id), check: _pad == p.Id)).Prepend(M.Sep).Prepend(M.Item(L.T("Keyboard"), () => UsePad(null), check: _pad is null)).Concat(EmuThread.Connected.Count == 0 ? new Control[] { M.Item(L.T("No available controllers"), null, false) } : Array.Empty<Control>()).Append(M.Sep).Append(M.Item(L.T("Add a Wiimote…"), () => _ = AddWiimote())), Wood);
+        _playerPop = new(() => Enumerable.Range(1, _sys.Players).Select(p => (Control)M.Item(L.F("Player %ld", p), () => { _player = p; Settings.Set("lastControlsPlayer", p); Follow(); Sync(); }, check: p == _player)), Wood);
+        // Kolun yanında hangi oyuncunun kullandığı yazar; başka bir kol seçmek onu seçili oyuncuya verir (changeInputDevice).
+        _inputPop = new(() => EmuThread.Connected.Select(p => (Control)M.Item($"{p.Name} — {L.F("Player %ld", p.Player)}", () => { if (p.Player != _player) EmuThread.Assign(p.Id, _player); UsePad(p.Id); }, check: _pad == p.Id)).Prepend(M.Sep).Prepend(M.Item(L.T("Keyboard"), () => UsePad(null), check: _pad is null)).Concat(EmuThread.Connected.Count == 0 ? new Control[] { M.Item(L.T("No available controllers"), null, false) } : Array.Empty<Control>()).Append(M.Sep).Append(M.Item(L.T("Add a Wiimote…"), () => _ = AddWiimote())), Wood);
         _image = new PadImage(k => Toggle(k)); _list = new KeyList(this);
         Children.Add(new Backdrop(this).At(0, 0, W, H)); Children.Add(_image.At(0, 0, 500, H)); if (_look != Look.Vibrant) Children.Add(new Shadow { IsHitTestVisible = false }.At(0, 0, W, H)); Children.Add(new Inset(this).At(498, 63, 232, 361));
         Children.Add(_sysPop.At(499, 26, 232)); Children.Add(_playerPop.At(514, 75, 199)); Children.Add(_list.At(500, 108, 227, 271)); Children.Add(_inputPop.At(553, 390, 161)); var l = T.Block(L.T("Input:", "OEControls"), 11, FontWeight.Normal, Ink, TextAlignment.Right); Children.Add(l.At(500, 394, 48)); SetSystem(_sys);
@@ -46,12 +47,14 @@ public sealed class ControlsPane : Canvas
     Window? _host; void Unfocused(object? s, EventArgs e) { if (_key is not null) Select(null); }
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e) { base.OnAttachedToVisualTree(e); _host = TopLevel.GetTopLevel(this) as Window; if (_host is not null) _host.Deactivated += Unfocused; EmuThread.PadPressed += OnPad; EmuThread.PadsChanged += OnPads; Bindings.Changed += _list.InvalidateVisual; }
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); if (_host is not null) _host.Deactivated -= Unfocused; EmuThread.PadPressed -= OnPad; EmuThread.PadsChanged -= OnPads; Bindings.Changed -= _list.InvalidateVisual; }
-    void OnPads() => Dispatcher.UIThread.Post(() => { if (_pad is { } p && EmuThread.Connected.All(x => x.Id != p)) _pad = null; Sync(); });
+    void OnPads() => Dispatcher.UIThread.Post(() => { Follow(); Sync(); });
+    /// <summary>Oyun kolu seçiliyken gösterilen, seçili oyuncunun koludur; kolu yoksa klavye.</summary>
+    void Follow() { if (!Settings.Get("OEKeyboardBindingsIsSelectedKey", true)) _pad = EmuThread.Connected.FirstOrDefault(x => x.Player == _player)?.Id; }
     // Oyun sırasında kontroller sayfası arkada açık kalırsa atama yapılmasın.
     bool Active => (TopLevel.GetTopLevel(this) as Window)?.IsActive == true;
     void OnPad(int player, Pad input) => Dispatcher.UIThread.Post(() =>
     {
-        if (!Active || _key is null || EmuThread.Connected.FirstOrDefault(p => p.Player == player) is not { } dev) return; if (_player != player && player <= _sys.Players) { _player = player; Settings.Set("lastControlsPlayer", player); } if (_pad != dev.Id) UsePad(dev.Id); else Sync(); Bindings.SetPad(_sys, _player, _key, input); _list.Next();
+        if (!Active || _key is null || EmuThread.Connected.FirstOrDefault(p => p.Player == player) is not { } dev) return; if (_player != player && player >= 1 && player <= _sys.Players) { _player = player; Settings.Set("lastControlsPlayer", player); } if (_pad != dev.Id) UsePad(dev.Id); else Sync(); Bindings.SetPad(_sys, _player, _key, input); _list.Next();
     });
 
     public bool HandleKey(KeyEventArgs e)

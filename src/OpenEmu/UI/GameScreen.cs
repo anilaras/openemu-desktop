@@ -22,39 +22,17 @@ public sealed record FilterParam(string Name, string Desc, double Default, doubl
 /// <summary>Görüntü filtreleri. Orijinaldeki slang gölgelendiricilerin yerine Skia (SkSL) ile yazılmış küçük bir set.</summary>
 public static class Filters
 {
-    public static readonly string[] Names = { "Pixellate", "Nearest Neighbor", "Linear", "CRT", "Scanlines", "LCD", "Scale2x" };
-
-    static readonly Dictionary<string, FilterParam[]> Params = new()
-    {
-        ["CRT"] = new FilterParam[] { new("curve", "Curvature", 1, 0, 3, 0.1), new("scan", "Scanline Weight", 1, 0, 1.5, 0.05), new("mask", "Mask Strength", 1, 0, 2, 0.1), new("bright", "Brightness", 1.25, 1, 1.8, 0.05), new("vig", "Vignette", 1, 0, 3, 0.1) },
-        ["Scanlines"] = new FilterParam[] { new("scan", "Scanline Weight", 1, 0, 1.5, 0.05), new("bright", "Brightness", 1.15, 1, 1.6, 0.05) },
-        ["LCD"] = new FilterParam[] { new("grid", "Grid Strength", 0.35, 0, 1, 0.05), new("bright", "Brightness", 1, 0.8, 1.5, 0.05) },
-    };
-    public static IReadOnlyList<FilterParam> ParamsOf(string name) => Params.GetValueOrDefault(name) ?? Array.Empty<FilterParam>();
-
-    // size: kaynak boyutu, px: bir fiziksel ekran pikselinin kaynaktaki karşılığı
-    const string Head = "uniform shader src; uniform float2 size; uniform float2 dst; uniform float2 px;\nfloat soft(float a, float b, float x) { float t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }\nhalf4 at(float2 c) { return TEX(clamp(floor(c), float2(0), size - 1) + 0.5); }\n" +
-        "half4 area(float2 uv) { float2 lo = uv - px * 0.5; float2 hi = uv + px * 0.5; float2 w = clamp((hi - floor(hi)) / px, 0, 1);\n return mix(mix(at(lo), at(float2(hi.x, lo.y)), half(w.x)), mix(at(float2(lo.x, hi.y)), at(hi), half(w.x)), half(w.y)); }\n";
-    static readonly Dictionary<string, string> Code = new()
-    {
-        ["Pixellate"] = "half4 main(float2 p) { return area(p / dst * size); }",
-        ["Scanlines"] = "half4 main(float2 p) { float2 uv = p / dst * size; half4 c = area(uv); float s = 0.5 + 0.5 * cos((fract(uv.y) - 0.5) * 6.2831853); float a = clamp(0.5 / px.y - 0.5, 0, 1) * scan; return half4(c.rgb * half(mix(1.0, 0.45 + 0.6 * s, a) * mix(1.0, bright, min(a, 1.0))), 1); }",
-        ["LCD"] = "half4 main(float2 p) { float2 uv = p / dst * size; half4 c = area(uv); float2 g = abs(fract(uv) - 0.5) * 2; float a = clamp(0.5 / px.y - 0.5, 0, 1); float e = 1 - grid * a * max(soft(0.75, 1.0, g.x), soft(0.75, 1.0, g.y)); return half4(c.rgb * half(e * bright), 1); }",
-        ["CRT"] = "half4 main(float2 p) { float2 q = p / dst * 2 - 1; float2 k = q * (1 + float2(q.y * q.y * 0.018, q.x * q.x * 0.028) * curve); float2 t = k * 0.5 + 0.5; if (t.x < 0 || t.y < 0 || t.x > 1 || t.y > 1) return half4(0, 0, 0, 1);\n" +
-            " float2 uv = t * size; float2 f = fract(uv.xx - 0.5); half4 c = mix(at(float2(uv.x - 0.5, uv.y)), at(float2(uv.x + 0.5, uv.y)), half(soft(0.15, 0.85, f.x)));\n" +
-            " float l = dot(c.rgb, half3(0.3, 0.59, 0.11)); float a = clamp(0.5 / px.y - 0.5, 0, 1); float y = abs(fract(uv.y) - 0.5) * 2; float s = exp(-y * y * (2.6 - 1.7 * l) * scan); float3 rgb = c.rgb * mix(1.0, s * bright, a);\n" +
-            " float m = (floor(uv.x / px.x) - 3 * floor(floor(uv.x / px.x) / 3)); float3 dots = float3(1 - 0.14 * mask); if (m < 1) dots.r = 1 + 0.14 * mask; else if (m < 2) dots.g = 1 + 0.14 * mask; else dots.b = 1 + 0.14 * mask; rgb = rgb * mix(float3(1), dots, a); float v = 1 - 0.08 * vig * dot(q, q); return half4(half3(rgb * v), 1); }",
-        ["Scale2x"] = "half same(half4 a, half4 b) { half3 d = abs(a.rgb - b.rgb); return d.r + d.g + d.b < 0.02 ? 1 : 0; }\nhalf4 main(float2 p) { float2 uv = p / dst * size; float2 c = floor(uv) + 0.5; float2 f = fract(uv); half4 e = at(c); half4 b = at(c + float2(0, -1)); half4 h = at(c + float2(0, 1)); half4 d = at(c + float2(-1, 0)); half4 g = at(c + float2(1, 0));\n" +
-            " if (same(b, h) > 0.5 || same(d, g) > 0.5) return e; half4 v = f.y < 0.5 ? b : h; half4 s = f.x < 0.5 ? d : g; return same(v, s) > 0.5 ? s : e; }",
-    };
+    // Orijinaldeki 19 filtre (abecesel) ve bu porta özgü dördü: CRT, LCD, Scale2x, Scanlines
+    public static readonly string[] Names = FilterCode.All.Keys.Append("Nearest Neighbor").Append("Linear").OrderBy(n => n, StringComparer.OrdinalIgnoreCase).ToArray();
+    public static IReadOnlyList<FilterParam> ParamsOf(string name) => FilterCode.All.GetValueOrDefault(name)?.Params ?? Array.Empty<FilterParam>();
     static readonly Dictionary<string, SKRuntimeEffect?> Cache = new();
 
     static SKRuntimeEffect? Effect(string name)
     {
         lock (Cache)
         {
-            if (Cache.TryGetValue(name, out var e)) return e; if (!Code.TryGetValue(name, out var body)) return Cache[name] = null; string? err = null;
-            var head = Head + string.Concat(ParamsOf(name).Select(p => $"uniform float {p.Name};\n"));
+            if (Cache.TryGetValue(name, out var e)) return e; if (!FilterCode.All.TryGetValue(name, out var code)) return Cache[name] = null; var body = FilterCode.Expand(code.Body); string? err = null;
+            var head = FilterCode.Head + string.Concat(ParamsOf(name).Select(p => $"uniform float {p.Name};\n"));
             foreach (var tex in new[] { "src.eval", "sample" }) // Skia sürümüne göre iki yazım
             {
                 var src = head.Replace("TEX(", tex == "sample" ? "sample(src, " : "src.eval(") + body; e = SKRuntimeEffect.Create(src, out err); if (e is not null) break;
@@ -64,14 +42,15 @@ public static class Filters
     }
     public static bool Available(string name) => name is "Nearest Neighbor" or "Linear" || Effect(name) is not null;
 
-    public static void Draw(SKCanvas c, SKImage img, SKRect r, string filter, IReadOnlyDictionary<string, double> values, float scale, bool gpu)
+    public static void Draw(SKCanvas c, SKImage img, SKRect r, string filter, IReadOnlyDictionary<string, double> values, float scale, bool gpu, long frame, Trail trail)
     {
+        if (filter == "Motion Blur") img = trail.Mix(img, frame, values.GetValueOrDefault("trail", ParamsOf(filter)[0].Default));
         if (!gpu) { DrawRaster(c, img, r, filter, scale); return; }
         using var paint = new SKPaint { IsAntialias = false, FilterQuality = filter == "Nearest Neighbor" ? SKFilterQuality.None : SKFilterQuality.Medium };
         if (filter is "Nearest Neighbor" or "Linear" || Effect(filter) is not { } fx) { c.DrawImage(img, r, paint); return; }
         using var tex = img.ToShader(SKShaderTileMode.Clamp, SKShaderTileMode.Clamp);
         var u = new SKRuntimeEffectUniforms(fx); u["size"] = new float[] { img.Width, img.Height }; u["dst"] = new[] { r.Width, r.Height }; u["px"] = new[] { Math.Min(1, img.Width / (r.Width * scale)), Math.Min(1, img.Height / (r.Height * scale)) };
-        foreach (var p in ParamsOf(filter)) u[p.Name] = (float)values.GetValueOrDefault(p.Name, p.Default);
+        u["time"] = (float)(frame % 216000 / 60.0); foreach (var p in ParamsOf(filter)) u[p.Name] = (float)values.GetValueOrDefault(p.Name, p.Default);
         var ch = new SKRuntimeEffectChildren(fx) { ["src"] = tex }; using var sh = fx.ToShader(true, u, ch); paint.Shader = sh;
         c.Save(); c.Translate(r.Left, r.Top); c.DrawRect(0, 0, r.Width, r.Height, paint); c.Restore();
     }
@@ -87,13 +66,27 @@ public static class Filters
         if (filter is "Nearest Neighbor" or "Linear" || n < 2 || (long)img.Width * n * img.Height * n > 12_000_000) { c.DrawImage(img, r, paint); return; }
         using var big = SKSurface.Create(new SKImageInfo(img.Width * n, img.Height * n, SKColorType.Bgra8888, SKAlphaType.Opaque)); if (big is null) { c.DrawImage(img, r, paint); return; }
         big.Canvas.DrawImage(img, new SKRect(0, 0, img.Width * n, img.Height * n), paint);
-        if (n >= 3 && filter is "CRT" or "Scanlines" or "LCD")
+        var grid = filter.StartsWith("LCD"); if (n >= 3 && (grid || filter is "Scanlines" or "MAME HLSL" or "Blinky" || filter.StartsWith("CRT")))
         {
-            using var dark = new SKPaint { Color = new SKColor(0, 0, 0, (byte)(filter == "LCD" ? 80 : 110)) };
+            using var dark = new SKPaint { Color = new SKColor(0, 0, 0, (byte)(grid ? 80 : 110)) };
             for (var y = 0; y < img.Height; y++) big.Canvas.DrawRect(0, (y + 1) * n - 1, img.Width * n, 1, dark);
-            if (filter == "LCD") for (var x = 0; x < img.Width; x++) big.Canvas.DrawRect((x + 1) * n - 1, 0, 1, img.Height * n, dark);
+            if (grid) for (var x = 0; x < img.Width; x++) big.Canvas.DrawRect((x + 1) * n - 1, 0, 1, img.Height * n, dark);
         }
         using var snap = big.Snapshot(); paint.FilterQuality = SKFilterQuality.Low; c.DrawImage(snap, r, paint);
+    }
+}
+
+/// <summary>"Motion Blur": önceki karelerin sönen izi. Aynı kare yeniden çizilirse (HUD, ekran görüntüsü) iz ilerlemez. Yalnızca çizim iş parçacığından.</summary>
+public sealed class Trail
+{
+    SKSurface? _s; SKImage? _out; long _frame = -1; int _w, _h;
+    public SKImage Mix(SKImage img, long frame, double keep)
+    {
+        if (_out is not null && frame == _frame && _w == img.Width && _h == img.Height) return _out;
+        var first = _s is null || _w != img.Width || _h != img.Height || frame < _frame;
+        if (first) { _s?.Dispose(); _s = SKSurface.Create(new SKImageInfo(_w = img.Width, _h = img.Height, SKColorType.RgbaF16, SKAlphaType.Premul)); if (_s is null) return img; }
+        using var paint = new SKPaint { Color = SKColors.White.WithAlpha((byte)(first ? 255 : Math.Clamp(255 * (1 - keep), 8, 255))) };
+        _s!.Canvas.DrawImage(img, 0, 0, paint); _frame = frame; _out?.Dispose(); return _out = _s.Snapshot();
     }
 }
 
@@ -141,7 +134,7 @@ public static class Shaders
 /// <summary>Oyun görüntüsünü en-boy oranını koruyarak çizer.</summary>
 public sealed class GameScreen : Control
 {
-    readonly GameSession _s; TaskCompletionSource<byte[]?>? _want;
+    readonly GameSession _s; readonly Trail _trail = new(); TaskCompletionSource<byte[]?>? _want;
     /// <summary>Tam ekranda sabit ölçek isteniyorsa görüntünün boyutu; null: alanı doldur.</summary>
     public Func<Size?>? Fixed;
     public GameScreen(GameSession s) { _s = s; s.FrameReady += InvalidateVisual; s.GeometryChanged += InvalidateVisual; }
@@ -169,14 +162,14 @@ public sealed class GameScreen : Control
     public override void Render(DrawingContext c)
     {
         IBrush bg = Brushes.Black; if (TopLevel.GetTopLevel(this) is Window { WindowState: WindowState.FullScreen } && Color.TryParse(Settings.Get("gameViewBackgroundColor", ""), out var col)) bg = new SolidColorBrush(col);
-        c.FillRectangle(bg, new Rect(Bounds.Size)); if (_s.Snapshot() is not { } img) return;
-        var f = Shaders.For(_s.System); c.Custom(new Op(img, Picture, new Rect(Bounds.Size), f.Name, f.Values, (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1), Interlocked.Exchange(ref _want, null)));
+        c.FillRectangle(bg, new Rect(Bounds.Size)); var frame = _s.FrameCounter; if (_s.Snapshot() is not { } img) return;
+        var f = Shaders.For(_s.System); c.Custom(new Op(img, Picture, new Rect(Bounds.Size), f.Name, f.Values, (float)(TopLevel.GetTopLevel(this)?.RenderScaling ?? 1), Interlocked.Exchange(ref _want, null), frame, _trail));
     }
 
     sealed class Op : ICustomDrawOperation
     {
-        readonly SKImage _img; readonly Rect _r; readonly string _f; readonly IReadOnlyDictionary<string, double> _v; readonly float _k; TaskCompletionSource<byte[]?>? _want; public Rect Bounds { get; }
-        public Op(SKImage i, Rect r, Rect b, string f, IReadOnlyDictionary<string, double> v, float k, TaskCompletionSource<byte[]?>? want) { _img = i; _r = r; Bounds = b; _f = f; _v = v; _k = k; _want = want; }
+        readonly SKImage _img; readonly Rect _r; readonly string _f; readonly IReadOnlyDictionary<string, double> _v; readonly float _k; readonly long _n; readonly Trail _t; TaskCompletionSource<byte[]?>? _want; public Rect Bounds { get; }
+        public Op(SKImage i, Rect r, Rect b, string f, IReadOnlyDictionary<string, double> v, float k, TaskCompletionSource<byte[]?>? want, long n, Trail t) { _n = n; _t = t; _img = i; _r = r; Bounds = b; _f = f; _v = v; _k = k; _want = want; }
         public void Dispose() => _img.Dispose();
         public bool HitTest(Point p) => false;
         public bool Equals(ICustomDrawOperation? o) => false;
@@ -184,14 +177,18 @@ public sealed class GameScreen : Control
         {
             if (context.TryGetFeature(typeof(ISkiaSharpApiLeaseFeature)) is not ISkiaSharpApiLeaseFeature f) return; using var l = f.Lease();
             var r = new SKRect((float)_r.X, (float)_r.Y, (float)_r.Right, (float)_r.Bottom); if (r.Width < 1 || r.Height < 1) return;
-            try { Filters.Draw(l.SkCanvas, _img, r, _f, _v, _k, l.GrContext is not null); } catch (Exception e) { Log.Write($"çizim: {e.Message}"); }
+            try { Filters.Draw(l.SkCanvas, _img, r, _f, _v, _k, l.GrContext is not null, _n, _t); } catch (Exception e) { Log.Write($"çizim: {e.Message}"); }
             if (Interlocked.Exchange(ref _want, null) is not { } want) return;
             try { want.TrySetResult(Shoot(l.GrContext, r)); } catch (Exception e) { Log.Write($"ekran görüntüsü: {e.Message}"); want.TrySetResult(null); }
         }
         byte[]? Shoot(GRContext? gr, SKRect r)
         {
             var info = new SKImageInfo((int)(r.Width * _k), (int)(r.Height * _k), SKColorType.Rgba8888, SKAlphaType.Premul); using var s = gr is null ? SKSurface.Create(info) : SKSurface.Create(gr, false, info); if (s is null) return null;
-            s.Canvas.Clear(SKColors.Black); s.Canvas.Scale(_k); Filters.Draw(s.Canvas, _img, new SKRect(0, 0, r.Width, r.Height), _f, _v, _k, gr is not null); s.Canvas.Flush();
+            s.Canvas.Clear(SKColors.Black); s.Canvas.Scale(_k); Filters.Draw(s.Canvas, _img, new SKRect(0, 0, r.Width, r.Height), _f, _v, _k, gr is not null, _n, _t); s.Canvas.Flush();
+            if (Dev.Active && gr is not null) // çizim süresi (yalnızca otomatik testte)
+            {
+                s.Snapshot().ToRasterImage().Dispose(); var w = System.Diagnostics.Stopwatch.StartNew(); for (var i = 0; i < 20; i++) Filters.Draw(s.Canvas, _img, new SKRect(0, 0, r.Width, r.Height), _f, _v, _k, true, _n, _t); s.Canvas.Flush(); using (var x = s.Snapshot(new SKRectI(0, 0, 1, 1))) x.ToRasterImage().Dispose(); Log.Write($"TEST süre {_f}: {w.Elapsed.TotalMilliseconds / 20:0.00} ms/kare {info.Width}x{info.Height}");
+            }
             using var o = s.Snapshot(); using var cpu = o.ToRasterImage(); using var data = cpu.Encode(SKEncodedImageFormat.Png, 100); return data.ToArray();
         }
     }

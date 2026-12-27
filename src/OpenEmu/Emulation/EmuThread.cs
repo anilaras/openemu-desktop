@@ -16,7 +16,7 @@ public sealed record PadInfo(uint Id, string Name, int Player);
 /// </summary>
 public static unsafe class EmuThread
 {
-    sealed class PadState { public required nint Handle; public uint Id; public string Name = ""; public readonly float[] Values = new float[(int)Pad.Count]; }
+    sealed class PadState { public required nint Handle; public uint Id; public string Name = "", Key = ""; public int Player; public bool LowWarned; public readonly float[] Values = new float[(int)Pad.Count]; }
 
     static readonly ConcurrentQueue<Action> Commands = new();
     static readonly List<PadState> Pads = new();
@@ -28,6 +28,8 @@ public static unsafe class EmuThread
     /// <summary>Bir kol girdisi eşik değerini yeni aştığında (emülasyon iş parçacığında) tetiklenir.</summary>
     public static event Action<int, Pad>? PadPressed;
     public static event Action? PadsChanged;
+    /// <summary>Kol koptu / pili azaldı (emülasyon iş parçacığında).</summary>
+    public static event Action<PadInfo>? PadLost, PadBatteryLow;
     public static volatile IReadOnlyList<PadInfo> Connected = Array.Empty<PadInfo>();
 
     public static void Start()
@@ -52,8 +54,67 @@ public static unsafe class EmuThread
     public static void SetKey(int usage, bool down) { if (usage is > 0 and < 256) Keys[usage] = down; }
     public static void ReleaseKeys() => Array.Clear(Keys);
     internal static bool Key(int usage) => usage is > 0 and < 256 && Keys[usage];
-    internal static float PadValue(int player, Pad p) => player >= 1 && player <= Pads.Count ? Pads[player - 1].Values[(int)p] : 0;
-    internal static void Rumble(int port, ushort strong, ushort weak) { if (port < Pads.Count) SDL_RumbleGamepad((SDL_Gamepad*)Pads[port].Handle, strong, weak, 5000); }
+    internal static float PadValue(int player, Pad p) { foreach (var s in Pads) if (s.Player == player) return s.Values[(int)p]; return 0; }
+    internal static void Rumble(int port, ushort strong, ushort weak) { if (Owner(port + 1) is { } s) SDL_RumbleGamepad((SDL_Gamepad*)s.Handle, strong, weak, 5000); }
+
+    // ---- Oyuncu numaraları ----
+    // Kol, bağlı kaldıkça numarasını korur; kopan kol geri gelince boşsa eski numarasını alır. Kontroller sayfasında yapılan seçim kalıcıdır.
+    static readonly Dictionary<string, int> LastPlayer = new();
+    static Dictionary<string, int> Chosen => Settings.Get("padPlayers", new Dictionary<string, int>());
+    static PadState? Owner(int player) => Pads.FirstOrDefault(p => p.Player == player);
+    static int FreePlayer() { var n = 1; while (Owner(n) is not null) n++; return n; }
+
+    static void Seat(PadState pad)
+    {
+        if (Chosen.TryGetValue(pad.Key, out var want) && want > 0)
+        {
+            var other = Owner(want); pad.Player = want; Pads.Add(pad);
+            if (other is not null) { if (Chosen.ContainsKey(other.Key)) { pad.Player = 0; pad.Player = FreePlayer(); } else { other.Player = 0; other.Player = FreePlayer(); } }
+            return;
+        }
+        pad.Player = LastPlayer.TryGetValue(pad.Key, out var last) && Owner(last) is null ? last : FreePlayer(); Pads.Add(pad);
+    }
+
+    /// <summary>Kolu bir oyuncuya verir; o oyuncunun kolu varsa ikisi yer değiştirir (setDeviceHandler:forPlayer:).</summary>
+    public static void Assign(uint id, int player) => Post(() =>
+    {
+        if (player < 1 || Pads.FirstOrDefault(p => p.Id == id) is not { } pad || pad.Player == player) return;
+        var chosen = Chosen; if (Owner(player) is { } other) { other.Player = pad.Player; if (chosen.ContainsKey(other.Key)) chosen[other.Key] = other.Player; }
+        pad.Player = player; chosen[pad.Key] = player; Settings.Set("padPlayers", chosen); Publish();
+    });
+
+    /// <summary>Aynı kolu yeniden tanımak için: model kimliği, varsa seri numarası; aynısından birkaç tane varsa sıra numarası.</summary>
+    static string KeyOf(SDL_Gamepad* g, SDL_JoystickID id)
+    {
+        var guid = SDL_GetGamepadGUIDForID(id); var raw = new ReadOnlySpan<byte>(&guid, sizeof(SDL_GUID)); var key = Convert.ToHexString(raw); if (SDL_GetGamepadSerial(g) is { Length: > 0 } serial) key += ":" + serial;
+        var k = key; for (var n = 2; Pads.Any(p => p.Key == k); n++) k = $"{key}#{n}"; return k;
+    }
+
+    // ---- Pil ----
+    const int BatteryLow = 15, BatteryFine = 30; static long _batteryAt; internal static int? DevBattery;
+    static void CheckBattery()
+    {
+        var now = Environment.TickCount64; if (now < _batteryAt) return; _batteryAt = now + 10_000;
+        foreach (var p in Pads.ToArray())
+        {
+            int percent = -1; var state = SDL_GetGamepadPowerInfo((SDL_Gamepad*)p.Handle, &percent); if (DevBattery is { } d) (state, percent) = (SDL_PowerState.SDL_POWERSTATE_ON_BATTERY, d);
+            if (state != SDL_PowerState.SDL_POWERSTATE_ON_BATTERY || percent > BatteryFine) { if (state is not (SDL_PowerState.SDL_POWERSTATE_ERROR or SDL_PowerState.SDL_POWERSTATE_UNKNOWN)) p.LowWarned = false; continue; }
+            if (percent is < 0 or > BatteryLow || p.LowWarned) continue; p.LowWarned = true; PadBatteryLow?.Invoke(new(p.Id, p.Name, p.Player));
+        }
+    }
+
+    // Yalnızca otomatik testte: gerçek kol olmadan bağlama, koparma ve düğme.
+    static readonly List<(SDL_JoystickID Id, nint Joy)> DevPads = new();
+    internal static void DevPad(string what, int n, int button = 0) => Post(() =>
+    {
+        switch (what)
+        {
+            case "add": { SDL_VirtualJoystickDesc desc = default; desc.version = (uint)sizeof(SDL_VirtualJoystickDesc); desc.type = (ushort)SDL_JoystickType.SDL_JOYSTICK_TYPE_GAMEPAD; desc.naxes = 6; desc.nbuttons = 15; desc.vendor_id = 0x7777; desc.product_id = (ushort)n; var id = SDL_AttachVirtualJoystick(&desc); if (id == 0) { Log.Write($"TEST kol: {SDL_GetError()}"); break; } DevPads.Add((id, (nint)SDL_OpenJoystick(id))); break; }
+            case "remove": { var (id, joy) = DevPads[n]; DevPads.RemoveAt(n); SDL_CloseJoystick((SDL_Joystick*)joy); SDL_DetachVirtualJoystick(id); break; }
+            case "down" or "up": SDL_SetJoystickVirtualButton((SDL_Joystick*)DevPads[n].Joy, button, what == "down"); break;
+            case "battery": DevBattery = n; _batteryAt = 0; break;
+        }
+    });
 
     static void Loop()
     {
@@ -70,8 +131,8 @@ public static unsafe class EmuThread
         while (!_quit)
         {
             while (Commands.TryDequeue(out var c)) { try { c(); } catch (Exception e) { Log.Write($"emülasyon komutu: {e}"); } }
-            try { Pump(); } catch (Exception e) { Log.Write($"girdi: {e.Message}"); }
-            var s = _session;
+            try { Pump(); CheckBattery(); } catch (Exception e) { Log.Write($"girdi: {e.Message}"); }
+            var s = _session; ScreenSleep.Playing(s is { Paused: false, Closed: false });
             if (s is null) { Thread.Sleep(8); continue; }
             try { s.ReadInput(); } catch (Exception e) { Log.Write($"girdi: {e.Message}"); }
             SDL_DelayNS(2_000_000);
@@ -91,20 +152,20 @@ public static unsafe class EmuThread
                 if (Pads.Any(p => p.Id == (uint)id)) continue;
                 var h = SDL_OpenGamepad(id);
                 if (h == null) { Log.Write($"oyun kolu: {SDL_GetError()}"); continue; }
-                Pads.Add(new PadState { Handle = (nint)h, Id = (uint)id, Name = SDL_GetGamepadName(h) ?? "Gamepad" });
+                Seat(new PadState { Handle = (nint)h, Id = (uint)id, Name = SDL_GetGamepadName(h) ?? "Gamepad", Key = KeyOf(h, id) }); _batteryAt = Math.Max(_batteryAt, Environment.TickCount64 + 3000); // pil bilgisi biraz sonra gelir
                 Publish();
             }
             else if (ev.Type == SDL_EventType.SDL_EVENT_GAMEPAD_REMOVED)
             {
                 var id = (uint)ev.gdevice.which;
                 if (Pads.FirstOrDefault(p => p.Id == id) is not { } pad) continue;
-                SDL_CloseGamepad((SDL_Gamepad*)pad.Handle); Pads.Remove(pad); Publish();
+                SDL_CloseGamepad((SDL_Gamepad*)pad.Handle); Pads.Remove(pad); LastPlayer[pad.Key] = pad.Player; Publish(); PadLost?.Invoke(new(pad.Id, pad.Name, pad.Player));
             }
         }
-        for (var i = 0; i < Pads.Count; i++) Read(i + 1, Pads[i]);
+        foreach (var p in Pads) Read(p.Player, p);
     }
 
-    static void Publish() { Connected = Pads.Select((p, i) => new PadInfo(p.Id, p.Name, i + 1)).ToArray(); PadsChanged?.Invoke(); }
+    static void Publish() { Connected = Pads.OrderBy(p => p.Player).Select(p => new PadInfo(p.Id, p.Name, p.Player)).ToArray(); PadsChanged?.Invoke(); }
 
     static void Read(int player, PadState s)
     {

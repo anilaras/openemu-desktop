@@ -111,13 +111,16 @@ public static class Settings
 
     static void Save()
     {
-        try
-        {
-            var tmp = FilePath + ".tmp";
-            File.WriteAllText(tmp, Data.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
-            File.Move(tmp, FilePath, true);
-        }
-        catch (Exception e) { Log.Write($"settings: {e.Message}"); }
+        for (var n = 1; ; n++)
+            try
+            {
+                var tmp = FilePath + ".tmp";
+                File.WriteAllText(tmp, Data.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(tmp, FilePath, true); return;
+            }
+            // Virüs tarayıcısı ya da yedekleme programı dosyayı kısa süre açık tutabilir.
+            catch (Exception e) when (n < 6 && (e is IOException || e is UnauthorizedAccessException)) { Thread.Sleep(15 * n); }
+            catch (Exception e) { Log.Write($"settings: {e.Message}"); return; }
     }
 
     // Orijinal varsayılanlar (AppDelegate.swift)
@@ -207,7 +210,13 @@ public static partial class L
 
     public static string T(string key, string table = "Localizable")
     {
-        if (Own.TryGetValue(key, out var own)) return Lang == "tr" ? own.Tr : own.En;
+        if (Own.TryGetValue(key, out var own))
+        {
+            // Öteki dillerin çevirileri <dil>.Own.strings dosyalarında; metin orijinalde de varsa oradaki çeviri kullanılır.
+            if (Lang == "tr") return own.Tr; if (Lang.StartsWith("en")) return own.En; var mine = Table(Lang, "Own");
+            if (key == "Show in Finder" && !OperatingSystem.IsWindows() && mine.TryGetValue(key + " (Linux)", out var alt)) return alt;
+            return mine.TryGetValue(key, out var o) || Table(Lang, "Localizable").TryGetValue(own.En, out o) && o.Length > 0 ? o : own.En;
+        }
         if (Table(Lang, table).TryGetValue(key, out var v) && v.Length > 0) return v;
         return Table("en", table).TryGetValue(key, out v) && v.Length > 0 ? v : key;
     }
@@ -312,6 +321,9 @@ public static partial class L
                                  "Yalnızca oyun kapandı, OpenEmu çalışmaya devam ediyor. Oyun içi kayıtların ve kayıt durumların duruyor.\n\nTekrarlarsa başka bir çekirdek dene ya da oyunu kayıt yüklemeden başlat. Ayrıntılar openemu.log dosyasında."),
         ["Cleaned"] = ("Done. Items affected: %ld", "Tamam. Etkilenen öğe: %ld"),
         ["Unreadable"] = ("Unexpected error:", "Beklenmeyen hata:"),
+        ["Adaptive Sync"] = ("Enable adaptive sync for supported displays (full screen)", "Destekleyen ekranlarda uyarlanır yenilemeyi aç (tam ekran)"),
+        ["Library Not Found"] = ("The library at “%@” was not found. If it is on another drive, connect the drive and choose the library again.", "“%@” konumundaki kütüphane bulunamadı. Başka bir sürücüdeyse sürücüyü takıp kütüphaneyi yeniden seç."),
+        ["Archive Damaged"] = ("The archive is damaged or its format is not supported.", "Arşiv bozuk ya da biçimi desteklenmiyor."),
         ["Name"] = ("Name", "Ad"),
         ["Unknown"] = ("Unknown", "Bilinmiyor"),
     };

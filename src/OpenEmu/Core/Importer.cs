@@ -7,7 +7,7 @@ using Avalonia.Threading;
 namespace OpenEmu.Core;
 
 /// <summary>Dosya/klasör/zip içe aktarımı. Ağır işler arka planda, kütüphane yazımı UI iş parçacığında yapılır.</summary>
-public static class Importer
+public static partial class Importer
 {
     sealed record Item(string Path, GameSystem? Hint, long? CollectionId);
     public sealed record Pending(string Path, List<GameSystem> Candidates, long? CollectionId, bool FromArchive);
@@ -23,7 +23,7 @@ public static class Importer
     /// <summary>Sistemi otomatik belirlenemeyen dosyalar.</summary>
     public static readonly List<Pending> Issues = new();
     /// <summary>İçe aktarılamayan dosyalar; bitince tek uyarıda gösterilir (GameScannerViewController.showFailedImportItems).</summary>
-    public enum FailKind { AlreadyInLibrary, NoSystem, EmptyFile, Unreadable, MissingFiles }
+    public enum FailKind { AlreadyInLibrary, NoSystem, Compressed, EmptyFile, Unreadable, MissingFiles, NotText, NoPermission, BadCue, BadGdi, Ecm }
     public sealed record Failure(FailKind Kind, string File, string Detail = "");
     public static readonly List<Failure> Failures = new();
     public static bool ScanningFolder { get; private set; }
@@ -32,7 +32,7 @@ public static class Importer
     /// <summary>Kuyruk bittiğinde, eklenen oyun sayısıyla.</summary>
     public static event Action<int>? Finished;
     static int _added;
-    static readonly string TempDir = Path.Combine(Path.GetTempPath(), "openemu-import-" + Environment.ProcessId);
+    internal static readonly string TempDir = Path.Combine(Path.GetTempPath(), "openemu-import-" + Environment.ProcessId);
 
     public static void Import(IEnumerable<string> paths, GameSystem? hint = null, long? collection = null)
     {
@@ -54,6 +54,7 @@ public static class Importer
                 var item = Queue.Dequeue();
                 CurrentName = Path.GetFileName(item.Path.TrimEnd('/', '\\')); Progress?.Invoke();
                 try { await Process(item); }
+                catch (UnauthorizedAccessException) { Fail(FailKind.NoPermission, item.Path); }
                 catch (Exception e) { Log.Write($"içe aktarma {item.Path}: {e}"); Fail(FailKind.Unreadable, item.Path, e.Message); }
                 Done++; Progress?.Invoke();
             }
@@ -87,18 +88,25 @@ public static class Importer
         var ext = Ext(item.Path);
         if (BiosFiles.TryInstall(item.Path)) return;
         if (ext == "sbi") { if (Settings.CopyToLibrary) await Task.Run(() => StoreSbi(item.Path)); return; }
-        if (!Systems.AllExtensions.Contains(ext) && ext != "zip") return;
+        if (ext == "ecm") { Fail(FailKind.Ecm, item.Path); return; }
+        if (!Systems.AllExtensions.Contains(ext) && !ArchiveFile.Is(ext)) return;
         if (new FileInfo(item.Path).Length == 0) { Fail(FailKind.EmptyFile, item.Path); return; }
 
         var source = item.Path; var fromArchive = false;
         var arcade = Systems.Get("openemu.system.arcade")!;
-        if (ext == "zip" && item.Hint != arcade)
+        if (ArchiveFile.Is(ext) && item.Hint != arcade)
         {
-            if (await Task.Run(() => ComputerZip(item.Path, item.Hint)) is { } pc) { await AddGame(item.Path, pc, item.CollectionId, false); return; }
-            var inner = await Task.Run(() => ExtractRom(item.Path));
+            using var a = await Task.Run(() => ArchiveFile.Load(item.Path)); if (a.Encrypted) { Fail(FailKind.Compressed, item.Path); return; }
+            if (await Task.Run(() => ComputerZip(a, item.Hint)) is { } pc)
+            {
+                if (ext == "zip") { await AddGame(item.Path, pc, item.CollectionId, false); return; }
+                await AddGame(await Task.Run(() => ArchiveFile.ToZip(item.Path, Paths.Ensure(Path.Combine(TempDir, Guid.NewGuid().ToString("N"))), pc.ShortId == "dos" ? ".dosz" : ".zip")), pc, item.CollectionId, true); return;
+            }
+            var inner = await Task.Run(() => ExtractRom(a));
             if (inner is not null) { source = inner; fromArchive = true; ext = Ext(inner); }
-            else if (!arcade.Enabled || !await Task.Run(() => MaybeArcade(item.Path))) { Fail(FailKind.NoSystem, item.Path); return; }
+            else if (ext is not ("zip" or "7z") || !arcade.Enabled || !MaybeArcade(a)) { Fail(FailKind.NoSystem, item.Path); return; }
         }
+        if (await Task.Run(() => Disc.Check(source)) is { } bad) { Fail(bad.Kind, item.Path, bad.Detail); if (fromArchive) TryDeleteTemp(source); return; }
         if (Disc.References(source).FirstOrDefault(f => !File.Exists(f)) is { } lost && ext != "ccd") { Fail(FailKind.MissingFiles, item.Path, Path.GetFileName(lost)); if (fromArchive) TryDeleteTemp(source); return; }
 
         if (ext is "exe" or "com" && !IsDos(ext, Disc.ReadAt(source, 0, 4096))) { Fail(FailKind.NoSystem, item.Path); return; } // Windows programı
@@ -189,17 +197,16 @@ public static class Importer
         var n = BitConverter.ToInt32(h, 0x3C); return !(n > 0 && n + 1 < h.Length && (h[n] == 'P' || h[n] == 'N') && h[n + 1] == 'E');
     }
     /// <summary>Olduğu gibi açılan arşivler: içinde DOS programı olanlar ve birden çok Amiga disketi.</summary>
-    static GameSystem? ComputerZip(string zip, GameSystem? hint)
+    static GameSystem? ComputerZip(ArchiveFile a, GameSystem? hint)
     {
-        if (hint?.ShortId is "dos" or "amiga") return hint; if (hint is not null) return null;
-        using var z = ZipFile.OpenRead(zip); var files = z.Entries.Where(e => e.Name.Length > 0).ToList();
+        if (hint?.ShortId is "dos" or "amiga") return hint; if (hint is not null) return null; var files = a.Files;
         if (Systems.Get("openemu.system.amiga") is { Enabled: true } amiga && files.Count(f => AmigaDisks.Contains(Ext(f.Name))) > 1) return amiga;
         if (Systems.Get("openemu.system.c64") is { Enabled: true } c64 && files.Count(f => Ext(f.Name) is "d64" or "g64" or "d71" or "d81") > 1) return c64;
         // Disket boyunda görüntüler DOS'undur; CD görüntüsünün .img dosyası yüzlerce MB olur.
         if (Dos is { Enabled: true } floppy && files.Any(f => Ext(f.Name) is "img" or "ima") && files.All(f => Ext(f.Name) is not ("ccd" or "cue" or "sub")) && files.Where(f => Ext(f.Name) is "img" or "ima").All(f => f.Length is >= 163840 and <= 2949120)) return floppy;
         if (Dos is not { Enabled: true } dos || files.Any(f => ConsoleRoms.Contains(Ext(f.Name)))) return null;
-        foreach (var f in files.Where(f => Ext(f.Name) is "exe" or "com")) { using var s = f.Open(); var b = new byte[4096]; var n = s.ReadAtLeast(b, b.Length, false); if (IsDos(Ext(f.Name), b[..n])) return dos; }
-        return null;
+        var hit = false; a.Each(f => Ext(f.Name) is "exe" or "com", (f, s) => { var b = new byte[4096]; var n = s.ReadAtLeast(b, b.Length, false); hit = IsDos(Ext(f.Name), b[..n]); return !hit; });
+        return hit ? dos : null;
     }
     /// <summary>İçinde doğrudan DOS programı bulunan (ve Windows programı bulunmayan) klasörler.</summary>
     static IEnumerable<string> DosFolders(string dir, int depth)
@@ -215,31 +222,28 @@ public static class Importer
 
     static List<string> ExpandFolder(string dir, List<string> skip)
     {
-        var known = Systems.AllExtensions.Except(LooseDos).Append("zip").Append("sbi").ToHashSet();
+        var known = Systems.AllExtensions.Except(LooseDos).Concat(ArchiveFile.Extensions).Append("sbi").Append("ecm").ToHashSet();
         var files = Directory.EnumerateFiles(dir, "*", new EnumerationOptions { RecurseSubdirectories = true, IgnoreInaccessible = true })
             .Where(f => known.Contains(Ext(f)) || BiosFiles.IsKnownName(Path.GetFileName(f))).ToList();
         if (skip.Count > 0) files.RemoveAll(f => skip.Any(s => f.StartsWith(s.TrimEnd('/', '\\') + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)));
         // cue/gdi/m3u tarafından kullanılan parçalar ayrı oyun olarak eklenmesin.
         var referenced = files.Where(f => Ext(f) is "cue" or "gdi" or "m3u").SelectMany(Disc.References).Select(Path.GetFullPath).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return files.Where(f => !referenced.Contains(Path.GetFullPath(f))).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        return files.Where(f => !referenced.Contains(Path.GetFullPath(f)) && !LaterPart().IsMatch(f)).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    static string? ExtractRom(string zip)
+    [GeneratedRegex(@"\.part0*([2-9]|\d{2,})\.rar$", RegexOptions.IgnoreCase)] private static partial Regex LaterPart(); // bölünmüş rar: yalnız ilk parça açılır
+
+    static string? ExtractRom(ArchiveFile a)
     {
-        using var z = ZipFile.OpenRead(zip);
         var known = Systems.Enabled.Where(s => s.ShortId != "arcade").SelectMany(s => s.Extensions).Except(new[] { "zip", "7z", "chd" }).Except(LooseDos).ToHashSet();
-        var files = z.Entries.Where(e => e.Name.Length > 0).ToList();
+        var files = a.Files;
         // Disk görüntüsü içeren arşiv: tüm parçaları birlikte aç.
         var main = files.FirstOrDefault(e => Ext(e.Name) is "m3u" or "cue" or "gdi" && known.Contains(Ext(e.Name)));
         var disc = main is not null;
         main ??= files.Where(e => known.Contains(Ext(e.Name))).ToList() is { Count: > 0 } roms && !LooksArcade(files) ? roms.OrderByDescending(e => e.Length).First() : null;
         if (main is null) return null;
         var dir = Paths.Ensure(Path.Combine(TempDir, Guid.NewGuid().ToString("N")));
-        foreach (var e in disc ? files : new() { main })
-        {
-            var dst = Path.Combine(dir, Paths.SafeName(e.Name));
-            e.ExtractToFile(dst, true);
-        }
+        a.Extract(dir, e => disc || e.Path == main.Path, true);
         return Path.Combine(dir, Paths.SafeName(main.Name));
     }
 
@@ -247,8 +251,8 @@ public static class Importer
     static readonly HashSet<string> ConsoleRoms = new() { "nes", "sfc", "smc", "gb", "gbc", "gba", "md", "sms", "gg", "n64", "z64", "v64", "nds", "pce", "a26", "a78", "3ds", "3dsx", "cia", "wbfs", "rvz", "dol", "adf" };
     static readonly HashSet<string> NotRoms = new() { "exe", "dll", "msi", "apk", "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "jpg", "jpeg", "png", "gif", "psd", "svg", "mp3", "mp4", "mkv", "avi", "wav", "flac", "html", "css", "js", "json", "xml", "cs", "py", "java", "zip", "rar", "7z", "ttf", "otf" };
     /// <summary>İçinde belge, resim ya da program olan sıradan arşivler Arcade oyunu sanılmasın.</summary>
-    static bool MaybeArcade(string zip) { using var z = ZipFile.OpenRead(zip); var f = z.Entries.Where(e => e.Name.Length > 0).ToList(); return f.Count > 0 && !f.Any(e => NotRoms.Contains(Ext(e.Name))); }
-    static bool LooksArcade(List<ZipArchiveEntry> files) => files.Count > 3 && files.All(f => !ConsoleRoms.Contains(Ext(f.Name)) && Ext(f.Name) is not ("cue" or "gdi" or "iso"));
+    static bool MaybeArcade(ArchiveFile a) => a.Files.Count > 0 && !a.Files.Any(e => NotRoms.Contains(Ext(e.Name)));
+    static bool LooksArcade(IReadOnlyList<ArchiveFile.Entry> files) => files.Count > 3 && files.All(f => !ConsoleRoms.Contains(Ext(f.Name)) && Ext(f.Name) is not ("cue" or "gdi" or "iso"));
 
     static void TryDeleteTemp(string p)
     {
@@ -331,6 +335,23 @@ public static class Importer
 /// <summary>CD/DVD görüntüsü yardımcıları.</summary>
 public static class Disc
 {
+    /// <summary>Bozuk cue/gdi dosyaları ve ECM ile sıkıştırılmış parçalar (OEDiscDescriptor, OECUESheet, OEDreamcastGDI denetimleri).</summary>
+    public static (Importer.FailKind Kind, string Detail)? Check(string path)
+    {
+        var ext = Importer.Ext(path); if (ext is not ("cue" or "gdi" or "m3u" or "bin" or "iso" or "img")) return null;
+        byte[] head; try { using var f = File.OpenRead(path); head = new byte[(int)Math.Min(f.Length, 1 << 20)]; f.ReadExactly(head); } catch (UnauthorizedAccessException) { return (Importer.FailKind.NoPermission, ""); }
+        if (IsEcm(head)) return (Importer.FailKind.Ecm, ""); if (ext is "bin" or "iso" or "img") return null;
+        var utf16 = head is [0xFF, 0xFE, ..] or [0xFE, 0xFF, ..]; if (!utf16 && head.Contains((byte)0)) return (Importer.FailKind.NotText, "");
+        var lines = File.ReadAllLines(path).Select(l => l.Trim()).Where(l => l.Length > 0).ToList(); var refs = References(path).ToList();
+        if (ext == "cue" && (refs.Count == 0 || !lines.Any(l => Regex.IsMatch(l, @"^TRACK\s+\d+\s+\S+", RegexOptions.IgnoreCase)) || !lines.Any(l => Regex.IsMatch(l, @"^INDEX\s+\d+\s+\d+:\d+:\d+", RegexOptions.IgnoreCase)))) return (Importer.FailKind.BadCue, "");
+        if (ext == "gdi" && (lines.Count == 0 || !int.TryParse(lines[0], out var n) || n < 1 || refs.Count != n)) return (Importer.FailKind.BadGdi, "");
+        if (ext != "m3u" && refs.FirstOrDefault(r => File.Exists(r) && (Importer.Ext(r) == "ecm" || IsEcm(ReadAt(r, 0, 4)))) is { } ecm) return (Importer.FailKind.Ecm, Path.GetFileName(ecm));
+        return null;
+    }
+    // Bozuk satırlar (metin olmayan dosya) yol sayılmasın.
+    static string[] Lines(string path) { try { return File.ReadAllLines(path).Where(l => !l.Contains('\0')).ToArray(); } catch { return Array.Empty<string>(); } }
+    static bool IsEcm(byte[] h) => h is [(byte)'E', (byte)'C', (byte)'M', 0, ..];
+
     public static byte[] ReadAt(string path, long offset, int count)
     {
         try
@@ -351,7 +372,7 @@ public static class Disc
         switch (Importer.Ext(path))
         {
             case "cue":
-                try { lines = File.ReadAllLines(path); } catch { yield break; }
+                lines = Lines(path);
                 foreach (var l in lines)
                 {
                     var m = Regex.Match(l, "^\\s*FILE\\s+(?:\"([^\"]+)\"|(\\S+))", RegexOptions.IgnoreCase);
@@ -359,7 +380,7 @@ public static class Disc
                 }
                 break;
             case "gdi":
-                try { lines = File.ReadAllLines(path); } catch { yield break; }
+                lines = Lines(path);
                 foreach (var l in lines.Skip(1))
                 {
                     var m = Regex.Match(l.Trim(), "^\\d+\\s+\\d+\\s+\\d+\\s+\\d+\\s+(?:\"([^\"]+)\"|(\\S+))");
@@ -367,7 +388,7 @@ public static class Disc
                 }
                 break;
             case "m3u":
-                try { lines = File.ReadAllLines(path); } catch { yield break; }
+                lines = Lines(path);
                 foreach (var l in lines.Select(x => x.Trim()).Where(x => x.Length > 0 && x[0] != '#'))
                 {
                     var f = Resolve(dir, l);

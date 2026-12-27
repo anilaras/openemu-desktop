@@ -38,6 +38,12 @@ Wii, Nintendo 3DS, DOS and Amiga were added in this version (the original OpenEm
 - **Covers:** right-click a game and choose Find Cover on Google…; the search opens in your browser and the picture you copy there becomes the cover.
   You can also paste a copied picture with Ctrl+V, or drag a picture from a folder or the browser onto the cover.
 - **Wii Remote:** pair it with Add a Wiimote… in the Input menu of Preferences → Controls (needs Bluetooth; on Linux, `bluetoothctl`).
+- **Archives:** games can be in zip, 7z, rar, tar, gz and tgz files. Discs with a broken cue/gdi sheet or ECM compression are reported with the reason.
+- **Opening by double-click:** the Windows installer (tick the box) and the Linux `install.sh` connect game files such as `.nes` or `.sfc` to OpenEmu, unless
+  another program already opens them. Files that are not only used for games (zip, iso, bin…) are left alone; on Windows OpenEmu is in their Open with list.
+- **Several gamepads:** each pad keeps its player number, also when another one is unplugged. To give a pad to another player, choose the player in
+  Preferences → Controls and pick the pad in the Input menu. When a pad disconnects or its battery is low, the game pauses and tells you.
+- **More than one library:** hold Alt while OpenEmu starts to choose or create a library. The same question appears when the library's drive is not connected.
 - **3DS:** only decrypted games open. The mouse is the touch screen.
 - **Wii:** the default controller is Wii Remote + Nunchuk; change it from the in-game menu. Without a gamepad the mouse is the pointer, left
   click is A and right click is B. On Linux, Dolphin needs `libusb` (most desktops have it; otherwise `sudo apt install libusb-1.0-0`).
@@ -87,7 +93,7 @@ powershell -File tools\publish.ps1        # packages for both platforms in dist\
   same executable started with `--core-host`) and talks to the interface over a pipe and shared memory (`Ipc.cs`). If a core crashes, only the game closes
 - `src/OpenEmu/Input`: key and gamepad bindings
 - `src/OpenEmu/UI`: the interface (no XAML; controls draw themselves)
-- `tools/build-assets.ps1`: extracts the images, system definitions and translations from the original app
+- `tools/build-assets.ps1`: extracts the images, system definitions and translations from the original app. Texts that exist only in this port are in `Assets/Strings/<language>.Own.strings` (English and Turkish in `Core/Foundation.cs`)
 - `tools/new-systems`: artwork (SVG) for the systems OpenEmu does not have, and `build.ps1`, which makes the system folders from it
 
 Code comments and log messages are in Turkish.
@@ -117,7 +123,9 @@ The download and GitHub links are built from `REPO` in `docs/site.js`; update it
 ## Differences from the original
 
 - libretro cores are used instead of OpenEmu's own; save states made by the macOS version do not load here.
-- There are seven built-in filters instead of the macOS shaders; parameters and presets work, `.oeshaderplugin` files do not.
+- All 19 macOS filters are there, plus CRT, LCD, Scale2x and Scanlines. They were rewritten for this app under the same names, so they look close but not identical, and
+  their parameters differ. Presets work, `.oeshaderplugin` files do not.
+- Adaptive sync (Preferences → Gameplay) is experimental: it has not been tried on a variable refresh rate display. On Linux it needs X11 and a driver that supports it.
 - Core updates are not installed by themselves. An "Update" button (or "Update All" for several) appears on the Cores page; a new build can break old save states.
 - The typeface is Inter, a close match, instead of Apple's San Francisco, which cannot be distributed outside Apple platforms.
 - A gear menu below the sidebar replaces the menu bar. A starry transition replaces the Quartz animation at startup.

@@ -126,7 +126,7 @@ public class AppWindow : Window
 public sealed class Alert : AppWindow
 {
     public string Message = "", Info = "", Ok = L.T("OK"); public string? Cancel, Other, Suppress, InputLabel, InputText, InputPlaceholder, Input2Label, Input2Placeholder;
-    public string? SuppressKey; public int InputLimit;
+    public string? SuppressKey; public int InputLimit, CancelResult;
     public TextBox? Field, Field2; MacCheck? _check; int _result; Bar? _bar;
     public bool Suppressed => _check?.On == true;
     public string Text => Field?.Text?.Trim() ?? "";
@@ -135,6 +135,7 @@ public sealed class Alert : AppWindow
 
     public Alert() : base(false) { SizeToContent = SizeToContent.Height; Width = 440; ShowInTaskbar = false; WindowStartupLocation = WindowStartupLocation.CenterOwner; Title = "OpenEmu"; }
 
+    internal void DevAnswer(int r) { _result = r; Close(); }
     /// <summary>1: onay, 0: iptal/kapatma, 2: diğer düğme.</summary>
     public async Task<int> Ask(Window? owner)
     {
@@ -142,7 +143,7 @@ public sealed class Alert : AppWindow
         Build();
         owner ??= App.MainWin;
         if (owner is { IsVisible: true }) await ShowDialog(owner);
-        else { var t = new TaskCompletionSource(); Closed += (_, _) => t.SetResult(); WindowStartupLocation = WindowStartupLocation.CenterScreen; Show(); await t.Task; }
+        else { var t = new TaskCompletionSource(); Closed += (_, _) => t.SetResult(); WindowStartupLocation = WindowStartupLocation.CenterScreen; ShowInTaskbar = App.MainWin is null; Show(); await t.Task; }
         if (SuppressKey is not null && Suppressed && _result != 0) Settings.Set("alert." + SuppressKey, _result);
         return _result;
     }
@@ -164,7 +165,8 @@ public sealed class Alert : AppWindow
         if (Suppress is not null) col.Children.Add(_check = new MacCheck(Suppress, false, null));
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, HorizontalAlignment = HorizontalAlignment.Right };
         void Add(string? text, int r, bool def) { if (text is not null) buttons.Children.Add(new MacButton(text, () => { _result = r; Close(); }, def)); }
-        Add(Other, 2, false); Add(Cancel, 0, false); if (!progress) Add(Ok, 1, true);
+        Add(Other, 2, false); Add(Cancel, CancelResult, false); if (!progress) Add(Ok, 1, true);
+        buttons.Measure(Size.Infinity); Width = Math.Max(Width, Math.Ceiling(buttons.DesiredSize.Width) + 82 + 44); // uzun çevirilerde düğmeler kesilmesin
         var right = new StackPanel { Children = { col, buttons } };
         var g = new Grid { Margin = new(22, 30, 22, 18), ColumnDefinitions = new("82,*") };
         g.Children.Add(new Image { Source = Img.Get("appicon").Bmp, Width = 64, Height = 64, VerticalAlignment = VerticalAlignment.Top, HorizontalAlignment = HorizontalAlignment.Left });

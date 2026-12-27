@@ -51,9 +51,9 @@ public sealed class GameView : Panel
     // ---- Pencere ilişkisi ----
     protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
     {
-        base.OnAttachedToVisualTree(e); _win = TopLevel.GetTopLevel(this) as Window; if (_win is null) return; _win.Activated += Activated; _win.Deactivated += Deactivated; _win.PositionChanged += WinMoved;
+        base.OnAttachedToVisualTree(e); _win = TopLevel.GetTopLevel(this) as Window; if (_win is null) return; _win.Activated += Activated; _win.Deactivated += Deactivated; _win.PositionChanged += WinMoved; EmuThread.PadLost += PadLost; EmuThread.PadBatteryLow += PadBattery;
     }
-    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); ReleaseMouse(false); if (_popup is not null) _popup.IsOpen = false; if (_win is { } w) { w.Activated -= Activated; w.Deactivated -= Deactivated; w.PositionChanged -= WinMoved; } _win = null; }
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e) { base.OnDetachedFromVisualTree(e); EmuThread.PadLost -= PadLost; EmuThread.PadBatteryLow -= PadBattery; ReleaseMouse(false); if (_popup is not null) _popup.IsOpen = false; if (_win is { } w) { w.Activated -= Activated; w.Deactivated -= Deactivated; w.PositionChanged -= WinMoved; } _win = null; }
     void Activated(object? s, EventArgs e) { Session.SetFocused(true); if (_autoPaused) { _autoPaused = false; Session.SetPaused(false); } Focus(); ShowHud(); }
     void Deactivated(object? s, EventArgs e) { ReleaseMouse(false); _down.Clear(); Session.SetFocused(false); if (Settings.BackgroundPause && !Session.Paused && !Session.Closed && _shaderWin is not { IsActive: true }) { _autoPaused = true; Session.SetPaused(true); } }
     public void Raise() { _win?.Activate(); Focus(); }
@@ -70,6 +70,17 @@ public sealed class GameView : Panel
 
     /// <summary>Oyunu ana pencereden ayrı pencereye taşır (Undock Game Window).</summary>
     public void Undock() { if (_win is not MainWindow m) return; if (IsFull) ToggleFullScreen(); m.Unembed(); new GameWindow(this).Show(); Dispatcher.UIThread.Post(() => { Session.SetPaused(false); Focus(); }, DispatcherPriority.Background); }
+
+    // ---- Kol koptu / pili azaldı (OEGameDocument.deviceDidDisconnect, didReceiveLowBatteryWarning) ----
+    readonly Queue<(string Title, string Text)> _padAlerts = new(); bool _padAlertOpen;
+    void PadLost(PadInfo p) => PadAlert("Device Disconnected", "Device number %lu, %@, has disconnected.", p);
+    void PadBattery(PadInfo p) => PadAlert("Low Controller Battery", "The battery in device number %lu, %@, is low. Please charge or replace the battery.", p);
+    void PadAlert(string title, string text, PadInfo p) => Dispatcher.UIThread.Post(async () =>
+    {
+        if (Session.Closed || _win is null) return; _padAlerts.Enqueue((L.T(title), L.F(text, p.Player, p.Name))); if (_padAlertOpen) return; _padAlertOpen = true;
+        try { await Ask(async () => { while (!Session.Closed && _padAlerts.TryDequeue(out var a)) await new Alert { Message = a.Title, Info = a.Text, Ok = L.T("Resume") }.Ask(_win); return 0; }); }
+        catch (Exception e) { Log.Write($"kol uyarısı: {e.Message}"); } finally { _padAlertOpen = false; }
+    });
 
     /// <summary>Uyarı açıkken oyunu duraklatır, sonra önceki durumuna döndürür.</summary>
     async Task<TR> Ask<TR>(Func<Task<TR>> f)
@@ -150,7 +161,7 @@ public sealed class GameView : Panel
     public async Task Shoot(bool native) { var png = native || Settings.NativeShots ? null : await Screen.Capture(); if (!Session.Closed) Session.TakeScreenshot(png); }
     public void TogglePause() { _autoPaused = false; Session.SetPaused(!Session.Paused); }
     public async void Restart() { if (await Ask(() => Alert.Confirm(L.T("Are you sure you want to restart the game?"), "", L.T("Restart"), _win, "resetGame"))) Session.Reset(); }
-    public void ToggleFullScreen() { if (_win is null) return; var on = _win.WindowState != WindowState.FullScreen; _win.WindowState = on ? WindowState.FullScreen : WindowState.Normal; if (_win is MainWindow m) m.SetChrome(!on); else if (_win is GameWindow g) g.SetChrome(!on); PlaceHud(); ShowHud(); _hud.InvalidateVisual(); }
+    public void ToggleFullScreen() { if (_win is null) return; var on = _win.WindowState != WindowState.FullScreen; _win.WindowState = on ? WindowState.FullScreen : WindowState.Normal; AdaptiveSync.FullScreen(_win, on); if (_win is MainWindow m) m.SetChrome(!on); else if (_win is GameWindow g) g.SetChrome(!on); PlaceHud(); ShowHud(); _hud.InvalidateVisual(); }
     public bool IsFull => _win?.WindowState == WindowState.FullScreen;
     public void ConfigureShader() { if (_shaderWin is not null) { _shaderWin.Activate(); return; } _shaderWin = new ShaderWindow(Session.System); _shaderWin.Closed += (_, _) => { _shaderWin = null; if (!Session.Closed) Raise(); }; if (_win is not null) _shaderWin.Show(_win); else _shaderWin.Show(); }
 
@@ -213,8 +224,10 @@ public sealed class GameView : Panel
     static string Shorten(string s) => s.Length <= 44 ? s : s[..16].TrimEnd() + "…" + s[^27..];
     async void InsertDisk()
     {
-        if (_win is null) return; var ext = Session.System.Extensions.Where(e => e is not ("m3u" or "exe" or "com" or "bat" or "conf")).Append("zip").ToHashSet();
-        var f = await Ask(() => Games.Pick(_win, false, ext)); if (f.Count > 0 && !Session.Closed) Session.InsertDisk(Path.GetFullPath(f[0]));
+        if (_win is null) return; var ext = Session.System.Extensions.Where(e => e is not ("m3u" or "exe" or "com" or "bat" or "conf")).ToHashSet();
+        var f = await Ask(() => Games.Pick(_win, false, ext)); if (f.Count == 0 || Session.Closed) return;
+        try { var disk = await Task.Run(() => ArchiveFile.ForDrive(Path.GetFullPath(f[0]), ext)); if (!Session.Closed) Session.InsertDisk(disk); }
+        catch (Exception e) { Log.Write($"disk arşivi: {e.Message}"); if (_win is not null) await Alert.Info_(L.T("Unreadable"), $"{Path.GetFileName(f[0])}\n{e.Message}", _win); }
     }
     async void SwitchCore(CoreInfo c)
     {
