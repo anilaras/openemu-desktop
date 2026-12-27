@@ -30,6 +30,11 @@ Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yo
 
 - **DOS:** oyunun klasörünü ya da zip dosyasını sürükle. Tek bir `.exe`/`.com` bırakırsan kopyalanmaz, bulunduğu yerden çalışır.
 - **Amiga:** Kickstart olmadan yerleşik AROS ile açılır; oyunların çoğu Kickstart ister (Tercihler → Sistem Dosyaları).
+- **Disk değiştirme (Amiga, DOS, Commodore 64):** oyun başka disk isteyince oyun çubuğundaki dişli menüsünde Diskler'den seç.
+  `Oyun (Disk 1 of 3).adf` gibi adlandırılmış disketler, tek zip içindeyken de, birlikte listelenir. Başka bir dosya için Disk Tak….
+- **Aksesuarlar:** Mac çekirdeklerindeki gibi, ışın tabancası, fare, çoklayıcı, altı düğmeli ya da 3D kol isteyen oyunlara bunlar kendiliğinden
+  takılır (NES, SNES, Mega Drive, Master System, 32X, PlayStation, Saturn). Fare nişan alır, sol tık ateşler, sağ tık şarjör ya da ikinci düğmedir.
+- **Birden çok diskli PlayStation ve Saturn oyunları:** bütün diskleri ekle (`Oyun (Disc 1).cue`, `Oyun (Disc 2).cue`…); dişli menüsündeki Diskler'den değiştir.
 - **3DS:** yalnızca şifresi çözülmüş oyunlar açılır. Dokunmatik ekran faredir.
 - **Wii:** varsayılan kumanda Wii Remote + Nunchuk; oyun menüsünden değiştirilir. Oyun kolu yoksa işaretçi faredir, sol tık A, sağ tık B.
   Linux'ta Dolphin `libusb` ister (çoğu masaüstünde kuruludur; yoksa `sudo apt install libusb-1.0-0`).

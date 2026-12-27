@@ -30,6 +30,11 @@ Wii, Nintendo 3DS, DOS and Amiga were added in this version (the original OpenEm
 
 - **DOS:** drag in the game's folder or zip file. A single `.exe`/`.com` is not copied; it runs from where it is.
 - **Amiga:** starts with the built-in AROS when there is no Kickstart; most games need a Kickstart (Preferences → System Files).
+- **Changing disks (Amiga, DOS, Commodore 64):** when a game asks for another disk, choose it under Discs in the gear menu of the game bar.
+  Disks named like `Game (Disk 1 of 3).adf` are listed together, also when they are in one zip file. For any other file use Insert Disk….
+- **Accessories:** as in the Mac cores, games that need a light gun, mouse, multitap, six-button pad or 3D pad get it automatically (NES, SNES,
+  Mega Drive, Master System, 32X, PlayStation, Saturn). The mouse aims the gun, left click fires, right click is reload or the second button.
+- **PlayStation and Saturn games on several discs:** add every disc (`Game (Disc 1).cue`, `Game (Disc 2).cue`…) and switch under Discs in the gear menu.
 - **3DS:** only decrypted games open. The mouse is the touch screen.
 - **Wii:** the default controller is Wii Remote + Nunchuk; change it from the in-game menu. Without a gamepad the mouse is the pointer, left
   click is A and right click is B. On Linux, Dolphin needs `libusb` (most desktops have it; otherwise `sudo apt install libusb-1.0-0`).

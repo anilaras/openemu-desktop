@@ -221,13 +221,15 @@ public static class SpecialKeys
     public const string QuickSave = "OEGlobalButtonQuickSave", QuickLoad = "OEGlobalButtonQuickLoad", Screenshot = "OEGlobalButtonScreenshot",
         FastForward = "OEGlobalButtonFastForward", Rewind = "OEGlobalButtonRewind", StepForward = "OEGlobalButtonStepFrameForward",
         StepBackward = "OEGlobalButtonStepFrameBackward", Pause = "OEGlobalButtonPause", Reset = "OEGlobalButtonReset", Mute = "OEGlobalButtonMute",
-        VolumeUp = "OEGlobalButtonVolumeUp", VolumeDown = "OEGlobalButtonVolumeDown", FullScreen = "OEGlobalButtonFullScreen", Save = "OEGlobalButtonSaveState";
+        VolumeUp = "OEGlobalButtonVolumeUp", VolumeDown = "OEGlobalButtonVolumeDown", FullScreen = "OEGlobalButtonFullScreen", Save = "OEGlobalButtonSaveState",
+        NextMode = "OEGlobalButtonNextDisplayMode", LastMode = "OEGlobalButtonLastDisplayMode";
 
     public static readonly List<List<ControlRow>> Groups = new()
     {
         new() { new(Save, "Save"), new(QuickSave, "Quick Save"), new(QuickLoad, "Quick Load"), new(Screenshot, "Screenshot") },
         new() { new(null, "-"), new(FastForward, "Fast Forward"), new(Rewind, "Rewind"), new(StepForward, "Step Forward"), new(StepBackward, "Step Backward") },
         new() { new(null, "-"), new(Pause, "Pause/Resume"), new(Reset, "Reset"), new(Mute, "Mute"), new(VolumeUp, "Volume Up"), new(VolumeDown, "Volume Down"), new(FullScreen, "Fullscreen") },
+        new() { new(null, "-"), new(NextMode, "Next Display Mode"), new(LastMode, "Last Display Mode") },
     };
 
     /// <summary>USB HID kullanım kodlarıyla varsayılanlar.</summary>

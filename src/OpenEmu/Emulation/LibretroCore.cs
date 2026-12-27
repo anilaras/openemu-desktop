@@ -33,7 +33,9 @@ public sealed unsafe class LibretroCore : IDisposable
     {
         public delegate* unmanaged[Cdecl]<byte, byte> SetEject; public delegate* unmanaged[Cdecl]<byte> GetEject;
         public delegate* unmanaged[Cdecl]<uint> GetIndex; public delegate* unmanaged[Cdecl]<uint, byte> SetIndex; public delegate* unmanaged[Cdecl]<uint> GetCount;
-        public nint Replace, Add;
+        public delegate* unmanaged[Cdecl]<uint, GameInfoC*, byte> Replace; public delegate* unmanaged[Cdecl]<byte> Add;
+        // Yalnızca genişletilmiş arayüzde (komut 58)
+        public delegate* unmanaged[Cdecl]<uint, byte*, byte> SetInitial; public delegate* unmanaged[Cdecl]<uint, byte*, nuint, byte> GetPath, GetLabel;
     }
     [StructLayout(LayoutKind.Sequential)] struct ControllerDesc { public byte* Name; public uint Id; }
     [StructLayout(LayoutKind.Sequential)] struct ControllerInfoC { public ControllerDesc* Types; public uint Count; }
@@ -58,6 +60,8 @@ public sealed unsafe class LibretroCore : IDisposable
     public string Name { get; }
     public string Version { get; }
     public bool NeedFullPath { get; }
+    /// <summary>Çekirdek disk listesi (m3u) açabiliyor mu?</summary>
+    public bool TakesPlaylists { get; }
     public string CoreId { get; }
     public double Fps { get; private set; } = 60;
     public double SampleRate { get; private set; } = 44100;
@@ -119,7 +123,7 @@ public sealed unsafe class LibretroCore : IDisposable
         _cheatSet = (delegate* unmanaged[Cdecl]<uint, byte, byte*, void>)Fn("retro_cheat_set"); _cheatReset = (delegate* unmanaged[Cdecl]<void>)Fn("retro_cheat_reset");
 
         SystemInfo si; ((delegate* unmanaged[Cdecl]<SystemInfo*, void>)Fn("retro_get_system_info"))(&si);
-        Name = Utf8(si.Name) ?? info.Name; Version = Utf8(si.Version) ?? ""; NeedFullPath = si.NeedFullPath != 0;
+        Name = Utf8(si.Name) ?? info.Name; Version = Utf8(si.Version) ?? ""; NeedFullPath = si.NeedFullPath != 0; TakesPlaylists = (Utf8(si.Extensions) ?? "").Split('|').Contains("m3u", StringComparer.OrdinalIgnoreCase);
     }
 
     nint Fn(string name) => NativeLibrary.GetExport(_lib, name);
@@ -160,7 +164,8 @@ public sealed unsafe class LibretroCore : IDisposable
         for (var p = 0; p < Ports.Length; p++) SetPort(p, Ports[p]);
     }
 
-    public void SetPort(int port, uint device) => ((delegate* unmanaged[Cdecl]<uint, uint, void>)Fn("retro_set_controller_port_device"))((uint)port, device);
+    public void SetPort(int port, uint device) { if (device != Accessories.Leave) Plug(port, device); }
+    void Plug(int port, uint device) => ((delegate* unmanaged[Cdecl]<uint, uint, void>)Fn("retro_set_controller_port_device"))((uint)port, device);
     /// <summary>Klavye olayını dinleyen çekirdeğe iletir; dinlemeyenler tuşları OnInput ile sorar.</summary>
     public void Key(bool down, ushort key, ushort mods) { if (_keyboard != null) _keyboard(down ? (byte)1 : (byte)0, key, key < 128 ? key : 0u, mods); }
 
@@ -220,11 +225,21 @@ public sealed unsafe class LibretroCore : IDisposable
 
     public int DiskCount => _hasDisk ? (int)_disk.GetCount() : 0;
     public int DiskIndex => _hasDisk ? (int)_disk.GetIndex() : 0;
-    public void SetDisk(int index)
+    public void EjectDisk() { if (_hasDisk) _disk.SetEject(1); }
+    /// <summary>Diski takar; önce EjectDisk çağrılmış olmalıdır.</summary>
+    public void InsertDisk(int index) { if (!_hasDisk) return; _disk.SetIndex((uint)index); _disk.SetEject(0); }
+    /// <summary>Listeye yeni bir disk dosyası ekler; sırası, eklenemezse -1. Disk çıkarılmışken çağrılır.</summary>
+    public int AddDisk(string path)
     {
-        if (!_hasDisk) return;
-        _disk.SetEject(1); _disk.SetIndex((uint)index); _disk.SetEject(0);
+        // Zaten listede mi? Her çekirdek yolu geri bildirmez (DOSBox Pure boş döner); eklenenler burada da tutulur.
+        if (!_hasDisk) return -1; for (var k = 0; k < DiskCount; k++) if (string.Equals(_added.GetValueOrDefault(k) ?? DiskPath(k), path, StringComparison.OrdinalIgnoreCase)) return k;
+        if (_disk.Add == null || _disk.Replace == null || _disk.Add() == 0) return -1;
+        var i = DiskCount - 1; var gi = new GameInfoC { Path = (byte*)Str(path) }; if (i < 0 || _disk.Replace((uint)i, &gi) == 0) return -1; _added[i] = path; return i;
     }
+    readonly Dictionary<int, string> _added = new();
+    static string? DiskText(delegate* unmanaged[Cdecl]<uint, byte*, nuint, byte> f, int index) { var b = stackalloc byte[1024]; b[0] = 0; return f != null && f((uint)index, b, 1023) != 0 && Utf8(b) is { Length: > 0 } s ? s : null; }
+    string? DiskPath(int index) => DiskText(_disk.GetPath, index);
+    public string DiskLabel(int index) => !_hasDisk ? "" : DiskText(_disk.GetLabel, index) ?? (DiskPath(index) is { } p ? Path.GetFileNameWithoutExtension(p) : "");
 
     public void SetOption(string key, string value)
     {
@@ -413,8 +428,9 @@ public sealed unsafe class LibretroCore : IDisposable
                     if (ci->Types != null) for (uint i = 0; i < ci->Count && ci->Types[i].Name != null; i++) PortTypes.Add((Utf8(ci->Types[i].Name)!, ci->Types[i].Id));
                     OnLabelsChanged?.Invoke(); return true;
                 }
-            case 13: _disk = *(DiskControl*)data; _hasDisk = _disk.GetCount != null; return true;
-            case 58: _disk = *(DiskControl*)data; _hasDisk = _disk.GetCount != null; return true; // EXT: ilk 7 alan aynı
+            case 13 or 58 when data == null: _disk = default; _hasDisk = false; return true; // çekirdek "bu oyunda disk yok" diyor (Genesis Plus GX)
+            case 13: _disk = default; Buffer.MemoryCopy(data, Unsafe.AsPointer(ref _disk), 7 * sizeof(nint), 7 * sizeof(nint)); _hasDisk = _disk.GetCount != null; return true;
+            case 58: _disk = *(DiskControl*)data; _hasDisk = _disk.GetCount != null; return true;
             case 57: *(uint*)data = 1; return true;
             case 14:                                                         // SET_HW_RENDER
                 {
@@ -452,7 +468,7 @@ public sealed unsafe class LibretroCore : IDisposable
             case 19: *(nint*)data = _corePath; return true;
             case 21: _frameTime = *(FrameTime*)data; return true;
             case 23: { delegate* unmanaged[Cdecl]<uint, uint, ushort, byte> f = &SetRumble; *(nint*)data = (nint)f; return true; }
-            case 24: *(ulong*)data = 1 << 1 | 1 << 2 | 1 << 3 | 1 << 5 | 1 << 6; return true; // joypad, mouse, keyboard, analog, pointer
+            case 24: *(ulong*)data = 1 << 1 | 1 << 2 | 1 << 3 | 1 << 4 | 1 << 5 | 1 << 6; return true; // joypad, mouse, keyboard, lightgun, analog, pointer
             case 27: { delegate* unmanaged[Cdecl]<int, byte*, nint, nint, nint, nint, void> f = &CoreLog; *(nint*)data = (nint)f; return true; }
             case 30: *(nint*)data = _systemDir; return true;                 // GET_CORE_ASSETS_DIRECTORY
             case 31: *(nint*)data = _saveDir; return true;

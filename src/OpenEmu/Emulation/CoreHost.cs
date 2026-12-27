@@ -45,9 +45,9 @@ static unsafe class CoreHost
 
     // ---- Emülasyon iş parçacığı ----
     static LibretroCore? _core; static AudioOut? _audio; static bool _audioReady, _paused, _fastToggle, _ff, _audioRestart, _probe; static double _next, _nextBattery, _audioRate; static float _gain = 1; static string _device = "", _batteryFile = ""; static byte[]? _lastBattery;
-    static SharedMap? _frames; static int _mouseX, _mouseY;
+    static SharedMap? _frames; static readonly int[] _mouseX = new int[8], _mouseY = new int[8]; static uint _gunRight; static bool _gunPad, _turbo, _anyPort;
     // Geri sarma: son durumların dairesel tamponu
-    static readonly LinkedList<byte[]> _rewind = new(); static readonly Stack<byte[]> _pool = new(); static long _stateSize; static bool _canRewind; static int _slow; const long RewindBudget = 96L * 1024 * 1024;
+    static readonly LinkedList<byte[]> _rewind = new(); static readonly Stack<byte[]> _pool = new(); static long _stateSize; static bool _canRewind; static int _slow, _diskNext = -1, _diskWait; const long RewindBudget = 96L * 1024 * 1024;
     static readonly bool Bench = Environment.GetEnvironmentVariable("OPENEMU_BENCH") == "1"; // hız ölçümü: kare hızı sınırsız
     static double Now => Stopwatch.GetTimestamp() / (double)Stopwatch.Frequency;
 
@@ -98,7 +98,12 @@ static unsafe class CoreHost
             case ToHost.AudioDevice: _device = r.ReadString(); _audioRate = 0; OpenAudio(); break;
             case ToHost.Option: c.SetOption(r.ReadString(), r.ReadString()); Info(); break;
             case ToHost.Port: { var p = r.ReadInt32(); c.SetPort(p, r.ReadUInt32()); Info(); break; }
-            case ToHost.Disk: c.SetDisk(r.ReadInt32()); Info(); break;
+            case ToHost.Disk:
+                {
+                    // Gerçek sürücüdeki gibi: eski disk çıkar, yaklaşık bir saniye sonra yenisi takılır; oyunlar değişimi böyle fark eder.
+                    var i = r.ReadInt32(); var path = r.ReadString(); c.EjectDisk(); if (path.Length > 0 && (i = c.AddDisk(path)) < 0) { Log.Write("disk eklenemedi: " + path); i = c.DiskIndex; }
+                    _diskNext = i; _diskWait = (int)c.Fps; break;
+                }
             case ToHost.Cheats: c.SetCheats(Enumerable.Range(0, r.ReadInt32()).Select(_ => r.ReadString()).ToArray()); break;
         }
     }
@@ -109,6 +114,7 @@ static unsafe class CoreHost
     {
         string id = r.ReadString(), rom = r.ReadString(), saveDir = r.ReadString(), lang = r.ReadString(), state = r.ReadString(); _batteryFile = r.ReadString(); _device = r.ReadString(); _gain = r.ReadSingle(); _probe = r.ReadBoolean();
         var ports = new uint[r.ReadInt32()]; for (var i = 0; i < ports.Length; i++) ports[i] = r.ReadUInt32(); var defaults = new Dictionary<string, string>(); for (var n = r.ReadInt32(); n > 0; n--) defaults[r.ReadString()] = r.ReadString();
+        _gunRight = r.ReadUInt32(); _gunPad = r.ReadBoolean(); _turbo = r.ReadBoolean() && state.Length == 0; _anyPort = r.ReadBoolean(); var list = r.ReadString(); Array.Fill(_mouseX, _in->MouseX); Array.Fill(_mouseY, _in->MouseY);
         LibretroCore? core = null; Array.Clear(_keys);
         try
         {
@@ -116,8 +122,8 @@ static unsafe class CoreHost
             core.OnLabelsChanged = () => { if (_core is not null) Info(); };
             core.OnFrame = Frame; core.OnInput = Input; core.OnAudio = Audio; core.OnMessage = m => Log.Write($"[{id}] {m}"); core.OnTimingChanged = () => { _audioRestart = true; if (_core is not null) Info(); };
             core.OnRumble = (p, s, w) => _ch.Send((byte)FromHost.Rumble, b => { b.Write(p); b.Write(s); b.Write(w); });
-            core.Load(rom); if (File.Exists(_batteryFile)) core.SaveRam = File.ReadAllBytes(_batteryFile); _lastBattery = core.SaveRam;
-            var t0 = Now; _stateSize = core.StateSize; _canRewind = _stateSize is > 0 and <= 4 * 1024 * 1024 && Now - t0 < 0.05; _slow = 0;
+            core.Load(list.Length > 0 && core.TakesPlaylists ? list : rom); if (File.Exists(_batteryFile)) core.SaveRam = File.ReadAllBytes(_batteryFile); _lastBattery = core.SaveRam;
+            var t0 = Now; _stateSize = core.StateSize; _canRewind = _stateSize is > 0 and <= 4 * 1024 * 1024 && Now - t0 < 0.05; _slow = 0; _diskNext = -1;
             if (state.Length > 0)
             {
                 // Bazı çekirdekler durum yüklemeden önce en az bir kare çalışmış olmayı bekler.
@@ -137,7 +143,7 @@ static unsafe class CoreHost
         var c = _core!; _in->Fps = c.Fps; var names = c.Descriptors.Where(d => d.Key.Port == 0 && d.Key.Device == 1).ToList();
         _ch.Send((byte)FromHost.Info, w =>
         {
-            w.Write(c.Width); w.Write(c.Height); w.Write(c.Aspect); w.Write(_canRewind); w.Write(c.DiskCount); w.Write(c.DiskIndex);
+            w.Write(c.Width); w.Write(c.Height); w.Write(c.Aspect); w.Write(_canRewind); var disks = c.DiskCount; w.Write(disks); w.Write(c.DiskIndex); for (var i = 0; i < disks; i++) w.Write(c.DiskLabel(i)); w.Write(c.HasDisks);
             w.Write(c.Options.Count); foreach (var o in c.Options) { w.Write(o.Key); w.Write(o.Label); w.Write(o.Value); w.Write(o.Values.Length); foreach (var v in o.Values) w.Write(v); }
             w.Write(names.Count); foreach (var (k, v) in names) { w.Write((int)k.Id); w.Write(v); }
             w.Write(c.PortTypes.Count); foreach (var (n, t) in c.PortTypes) { w.Write(n); w.Write(t); }
@@ -154,7 +160,7 @@ static unsafe class CoreHost
     static void Tick()
     {
         var core = _core!; if (core.ShutdownRequested) { Unload(); _ch.Send((byte)FromHost.Shutdown); return; } if (_audioRestart) OpenAudio();
-        _ff = _fastToggle || _in->FastForward != 0; core.FastForwarding = _ff; Keyboard(core);
+        _ff = _fastToggle || _in->FastForward != 0; core.FastForwarding = _ff; Keyboard(core); if (_diskNext >= 0 && --_diskWait <= 0) { core.InsertDisk(_diskNext); _diskNext = -1; Info(); }
         if (_canRewind && _in->Rewind != 0) { if (_rewind.Last is { } n) { _rewind.RemoveLast(); core.Unserialize(n.Value); _pool.Push(n.Value); Silent(core); } }
         else
         {
@@ -228,15 +234,25 @@ static unsafe class CoreHost
             case 1: return id < 16 && Btn(id) ? (short)1 : (short)0;
             case 3: return port == 0 && id < 512 && _retro[id] ? (short)1 : (short)0;
             case 5: return index < 2 && id < 2 ? b->Analog[port * 4 + index * 2 + id] : index == 2 && id < 16 && Btn(id) ? (short)32767 : (short)0;
-            case 2 when port == 0:
+            case 2 when port == 0 || _anyPort: // her kapı kendi okuduğu yeri tutar: hareket paylaşılmaz
                 switch (id)
                 {
-                    case 0: { var v = b->MouseX - _mouseX; _mouseX += v; return (short)v; }
-                    case 1: { var v = b->MouseY - _mouseY; _mouseY += v; return (short)v; }
+                    case 0: { var v = b->MouseX - _mouseX[port]; _mouseX[port] += v; return (short)v; }
+                    case 1: { var v = b->MouseY - _mouseY[port]; _mouseY[port] += v; return (short)v; }
                     case 2: return (short)b->PtrDown; case 3: return (short)b->PtrRight;
                 }
                 return 0;
-            case 6 when port == 0 && index == 0: return id switch { 0 => (short)b->PtrX, 1 => (short)b->PtrY, 2 or 3 => (short)b->PtrDown, _ => 0 };
+            case 4 when port == 0 || _anyPort: // ışın tabancası: fare nişan alır, sol tık ateşler; sağ tıkın görevi tabancaya göre değişir
+                {
+                    bool Pad(int i) => ((b->Buttons[0] | b->Buttons[port]) >> i & 1) != 0; var right = b->PtrRight != 0;
+                    return id switch
+                    {
+                        13 => (short)b->PtrX, 14 => (short)b->PtrY, 2 => (short)b->PtrDown, 6 => On(right && _gunRight == 6 || Pad(3)), 7 => On(Pad(2)), 16 => On(right && _gunRight == 16),
+                        3 => On(right && _gunRight == 3 || _gunPad && (Pad(8) || Pad(1))), 4 => On(_turbo && b->Frames is > 0 and < 10 || _gunPad && (Pad(0) || Pad(9) || Pad(3))), _ => 0
+                    };
+                    static short On(bool v) => v ? (short)1 : (short)0;
+                }
+            case 6 when (port == 0 || _anyPort) && index == 0: return id switch { 0 => (short)b->PtrX, 1 => (short)b->PtrY, 2 when _anyPort => (short)(b->PtrDown | b->PtrRight), 3 when _anyPort && b->PtrRight != 0 => 2, 2 or 3 => (short)b->PtrDown, _ => 0 }; // iki parmak: sağ tık
         }
         return 0;
     }

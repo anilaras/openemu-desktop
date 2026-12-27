@@ -49,6 +49,15 @@ public static class Games
             if (await new Alert { Message = L.T("Required files are missing."), Info = text, Other = L.T("Learn More") }.Ask(owner) == 2) App.OpenUrl(App.BiosGuide); return;
         }
 
+        // Uyumluluk uyarısı (checkGlitches), eksik SBI dosyası ve eksik diskler. Otomatik testte pencere açılmaz.
+        var fit = await Task.Run(() => Accessories.For(g, core));
+        if (!Dev.Active || Settings.Get("devAlerts", false))
+        {
+            if (Accessories.HasGlitches(core, sys)) await new Alert { Message = L.T("Warning"), Info = L.F("The %@ core has compatibility issues and some games may contain glitches or not play at all.\n\nPlease do not report problems as we are not responsible for the development of %@.", core.Name, core.Name), Suppress = L.T("Do not show me again"), SuppressKey = $"glitches.{core.Id}.{sys.ShortId}" }.Ask(owner);
+            if (await Task.Run(() => fit.MissingSbi(g)) is { Count: > 0 } sbi && await new Alert { Message = L.T("Sbi Missing"), Info = L.F("Sbi Missing Info", string.Join("\n", sbi.Select(x => $"“{x}”"))), Ok = L.T("Play Anyway"), Cancel = L.T("Cancel") }.Ask(owner) != 1) return;
+            if (fit.Discs > 1 && Importer.Ext(g.FullPath) != "m3u" && DiskSets.Of(g).Count == 0) await new Alert { Message = L.F("Discs Missing", fit.Discs), Info = L.T("Discs Missing Info"), Suppress = L.T("Do not show me again"), SuppressKey = "discsMissing" }.Ask(owner);
+        }
+
         if (state is null && resume) state = Library.Special(g, SaveState.AutoName) is { } last && last.CoreId == core.Id ? last : null;
         if (state is null && !fresh && !resume && Library.Special(g, SaveState.AutoName) is { } auto && auto.CoreId == core.Id)
         {
@@ -60,7 +69,7 @@ public static class Games
         try
         {
             // Uzun süren (ya da takılan) açılışta vazgeçilebilir; vazgeçince yardımcı süreç sonlandırılır.
-            var start = GameSession.Launch(g, core, state, stop.Token);
+            var start = GameSession.Launch(g, core, state, stop.Token, fit);
             if (await Task.WhenAny(start, Task.Delay(2500)) != start) await Alert.Progress(L.F("Starting Game", g.Name), owner, (_, ct) => { ct.Register(() => { if (!start.IsCompleted) stop.Cancel(); }); return start; });
             s = await start;
         }

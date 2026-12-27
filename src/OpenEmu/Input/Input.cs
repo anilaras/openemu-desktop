@@ -142,7 +142,7 @@ public static class Bindings
 }
 
 /// <summary>Libretro hedefi: joypad düğmesi, analog eksen yönü ya da çekirdeğin klavyeden okuduğu tuş (HID kodu).</summary>
-public readonly record struct Target(int Button, int Stick = -1, int Axis = 0, int Sign = 0, int Key = 0)
+public readonly record struct Target(int Button, int Stick = -1, int Axis = 0, int Sign = 0, int Key = 0, int Hold = 0) // Hold: bir basışta kısa süre basılı tutulan düğmeler
 {
     public bool IsAnalog => Stick >= 0;
 }
@@ -189,6 +189,7 @@ public static class RetroMap
         ["atari800/5200"] = Digits, ["virtualjaguar/jaguar"] = Digits + "Asterisk:K45 Pound:K46", ["vice_x64/c64"] = "OEC64SwapJoysticks:K228",
         ["gearcoleco/colecovision"] = "1:Y 2:X 3:L1 4:R1 5:L2 6:R2 7:L3 8:R3 9:LS+ 0:LR Asterisk:ST Pound:SEL",
         ["freeintv/intellivision"] = Digits + "Clear:K47 Enter:K48 BottomLeftAction:A BottomRightAction:B",
+        ["mednafen_psx/psx"] = "AnalogMode:L3R3", ["mednafen_psx_hw/psx"] = "AnalogMode:L3R3", ["mednafen_saturn/saturn"] = "AnalogMode:SEL",
     };
     public static Target? ForCore(string core, GameSystem s, string control)
     {
@@ -211,7 +212,7 @@ public static class RetroMap
     static Target? Parse(string t) => t switch
     {
         "RS-" => new(-1, 1, 1, -1), "RS+" => new(-1, 1, 1, 1), "RL" => new(-1, 1, 0, -1), "RR" => new(-1, 1, 0, 1), "LS+" => new(-1, 0, 1, 1), "LR" => new(-1, 0, 0, 1),
-        ['K', .. var k] when int.TryParse(k, out var u) => new(-1, Key: u),
+        ['K', .. var k] when int.TryParse(k, out var u) => new(-1, Key: u), "L3R3" => new(-1, Hold: 1 << 14 | 1 << 15),
         _ => Ids.TryGetValue(t, out var id) ? new Target(id) : null
     };
 

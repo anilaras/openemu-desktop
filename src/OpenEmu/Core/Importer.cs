@@ -194,6 +194,9 @@ public static class Importer
         if (hint?.ShortId is "dos" or "amiga") return hint; if (hint is not null) return null;
         using var z = ZipFile.OpenRead(zip); var files = z.Entries.Where(e => e.Name.Length > 0).ToList();
         if (Systems.Get("openemu.system.amiga") is { Enabled: true } amiga && files.Count(f => AmigaDisks.Contains(Ext(f.Name))) > 1) return amiga;
+        if (Systems.Get("openemu.system.c64") is { Enabled: true } c64 && files.Count(f => Ext(f.Name) is "d64" or "g64" or "d71" or "d81") > 1) return c64;
+        // Disket boyunda görüntüler DOS'undur; CD görüntüsünün .img dosyası yüzlerce MB olur.
+        if (Dos is { Enabled: true } floppy && files.Any(f => Ext(f.Name) is "img" or "ima") && files.All(f => Ext(f.Name) is not ("ccd" or "cue" or "sub")) && files.Where(f => Ext(f.Name) is "img" or "ima").All(f => f.Length is >= 163840 and <= 2949120)) return floppy;
         if (Dos is not { Enabled: true } dos || files.Any(f => ConsoleRoms.Contains(Ext(f.Name)))) return null;
         foreach (var f in files.Where(f => Ext(f.Name) is "exe" or "com")) { using var s = f.Open(); var b = new byte[4096]; var n = s.ReadAtLeast(b, b.Length, false); if (IsDos(Ext(f.Name), b[..n])) return dos; }
         return null;
@@ -385,6 +388,45 @@ public static class Disc
         // Linux'ta büyük/küçük harf farkı.
         var hit = Directory.Exists(dir) ? Directory.EnumerateFiles(dir).FirstOrDefault(f => Path.GetFileName(f).Equals(Path.GetFileName(p), StringComparison.OrdinalIgnoreCase)) : null;
         return hit ?? p;
+    }
+
+    /// <summary>Listenin (m3u, cue, ccd, gdi) gösterdiği ilk parça; dosya liste değilse kendisi.</summary>
+    public static string? FirstTrack(string path)
+    {
+        for (var depth = 0; depth < 3 && Importer.Ext(path) is "m3u" or "cue" or "ccd" or "gdi"; depth++) { if (References(path).FirstOrDefault(File.Exists) is not { } next) return null; path = next; }
+        return path;
+    }
+
+    /// <summary>Diskteki kullanıcı verisi: 2048 baytlık sektörler ya da ham 2352 baytlık (kip 1/2) sektörler.</summary>
+    static byte[] Sectors(FileStream f, int first, int bytes)
+    {
+        var head = new byte[16]; f.Seek(0, SeekOrigin.Begin); f.ReadAtLeast(head, 16, false); var raw = head[0] == 0 && head[1] == 0xFF && head[10] == 0xFF && head[11] == 0; int size = raw ? 2352 : 2048, skip = raw ? head[15] == 1 ? 16 : 24 : 0;
+        var b = new byte[bytes]; for (var n = 0; n * 2048 < bytes; n++) { f.Seek((long)(first + n) * size + skip, SeekOrigin.Begin); f.ReadAtLeast(b.AsSpan(n * 2048, Math.Min(2048, bytes - n * 2048)), 1, false); } return b;
+    }
+
+    /// <summary>PlayStation diskinin kodu (SYSTEM.CNF'deki açılış dosyasından): "SLUS-00402".</summary>
+    public static string? PlayStationSerial(string path)
+    {
+        if (FirstTrack(path) is not { } track || Importer.Ext(track) == "chd") return null; using var f = File.OpenRead(track); var pvd = Sectors(f, 16, 2048); if (Encoding.ASCII.GetString(pvd, 1, 5) != "CD001") return null;
+        var dir = Sectors(f, BitConverter.ToInt32(pvd, 158), Math.Clamp(BitConverter.ToInt32(pvd, 166), 0, 1 << 18));
+        for (var i = 0; i + 34 < dir.Length;)
+        {
+            int len = dir[i]; if (len == 0) { i = (i / 2048 + 1) * 2048; continue; } // kayıtlar sektör sınırını aşmaz
+            int n = dir[i + 32]; if (i + 33 + n > dir.Length) return null;
+            if (Encoding.ASCII.GetString(dir, i + 33, n).StartsWith("SYSTEM.CNF", StringComparison.OrdinalIgnoreCase))
+            {
+                var m = Regex.Match(Encoding.ASCII.GetString(Sectors(f, BitConverter.ToInt32(dir, i + 2), Math.Clamp(BitConverter.ToInt32(dir, i + 10), 0, 4096))), @"BOOT\s*=\s*cdrom:.*?([A-Z]{4})[_\-]?(\d{3})\.?(\d{2})", RegexOptions.IgnoreCase);
+                return m.Success ? $"{m.Groups[1].Value.ToUpperInvariant()}-{m.Groups[2].Value}{m.Groups[3].Value}" : null;
+            }
+            i += len;
+        }
+        return null;
+    }
+
+    /// <summary>Saturn diskinin kodu (disk başlığından): "T-8109H-50".</summary>
+    public static string? SaturnSerial(string path)
+    {
+        if (FirstTrack(path) is not { } track || Importer.Ext(track) == "chd") return null; using var f = File.OpenRead(track); var h = Encoding.ASCII.GetString(Sectors(f, 0, 64)); return h.StartsWith("SEGA SEGASATURN") ? h.Substring(32, 10).Trim() : null;
     }
 
     /// <summary>Disk içeriğinden sistemi bulur; bulunamazsa null.</summary>

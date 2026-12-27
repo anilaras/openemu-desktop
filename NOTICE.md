@@ -5,6 +5,9 @@ The OpenEmu name and logo belong to the OpenEmu Team.
 
 ## From the OpenEmu project
 
+The per-game accessory list in `src/OpenEmu/Assets/game-accessories.txt` was collected from the OpenEmu cores (SNES9x-Core, GenesisPlus-Core,
+Mednafen-Core), Copyright (c) 2020, OpenEmu Team; their licence is reproduced at the top of that file.
+
 Interface artwork, console definitions, translations and the cheat database in `src/OpenEmu/Assets` (and the images in `docs/img`)
 come from [OpenEmu](https://github.com/OpenEmu/OpenEmu). The program code of that project carries the BSD-style licence reproduced in
 [LICENSE](LICENSE). The controller illustrations are the work of the artists credited in

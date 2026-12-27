@@ -28,6 +28,8 @@ public sealed class GameSession
     public IReadOnlyList<(string Name, uint Id)> PortTypes { get; private set; } = Array.Empty<(string, uint)>();
     public int DiskCount { get; private set; }
     public int DiskIndex { get; private set; }
+    /// <summary>Disk listesi (adlarıyla) ve oyun sürerken disk takılıp takılamayacağı.</summary>
+    public IReadOnlyList<string> Disks { get; private set; } = Array.Empty<string>(); public bool TakesDisks { get; private set; }
     public bool Muted { get; private set; }
     public List<Cheat> Cheats { get; }
 
@@ -53,9 +55,9 @@ public sealed class GameSession
     unsafe GameSession(Game g, GameSystem s, CoreInfo c) { Game = g; System = s; CoreInfo = c; Cheats = CheatDb.For(g); _input = SharedMap.Create(sizeof(InputBlock)); _in = (InputBlock*)_input.P; }
 
     /// <summary>Yardımcı süreci açar, oyunu yükletir ve başlatır; hata olursa istisna fırlatır.</summary>
-    public static async Task<GameSession> Launch(Game game, CoreInfo core, SaveState? state, CancellationToken ct = default)
+    public static async Task<GameSession> Launch(Game game, CoreInfo core, SaveState? state, CancellationToken ct = default, Accessories? fit = null)
     {
-        var s = new GameSession(game, game.System!, core);
+        var s = new GameSession(game, game.System!, core) { Fit = fit ?? await Task.Run(() => Accessories.For(game, core)) };
         try { await s.Start(game.FullPath, state?.StateFile ?? "", ct); }
         catch { s._closing = true; s.Kill(); s._input.Dispose(); throw; }
         if (state is not null) s._stateAt = DateTime.Now;
@@ -81,9 +83,10 @@ public sealed class GameSession
         if (CoreInfo.Id == "stella") Directory.CreateDirectory(Path.Combine(Library.BatteryDir, "stella", "nvram"));
         Send(ToHost.Load, w =>
         {
-            w.Write(CoreInfo.Id); w.Write(rom); w.Write(Library.BatteryDir); w.Write(L.Lang); w.Write(state); w.Write(Path.Combine(Library.BatteryDir, Paths.SafeName(System.ShortId + "-" + Path.GetFileNameWithoutExtension(rom)) + ".srm"));
+            w.Write(CoreInfo.Id); w.Write(rom); w.Write(Library.BatteryDir); w.Write(L.Lang); w.Write(state); w.Write(Path.Combine(Library.BatteryDir, Paths.SafeName(System.ShortId + "-" + Path.GetFileNameWithoutExtension(Game.FullPath)) + ".srm"));
             w.Write(Settings.Get("audioOutput", "")); w.Write((float)Settings.Volume); w.Write(Environment.GetEnvironmentVariable("OPENEMU_SCRIPT") is { Length: > 0 });
             var ports = Ports(); w.Write(ports.Length); foreach (var p in ports) w.Write(p); var defaults = Defaults(); w.Write(defaults.Count); foreach (var (k, v) in defaults) { w.Write(k); w.Write(v); }
+            w.Write(Fit.GunRight); w.Write(Fit.GunPad); w.Write(Fit.Turbo); w.Write(Fit.AnyPort); w.Write(DiskSets.Launchable(Game) is var list && list != rom ? list : "");
         });
         await _ready.Task.WaitAsync(ct);
     }
@@ -92,10 +95,14 @@ public sealed class GameSession
     /// <summary>Dolphin'in aygıt kodu; varsayılan Wii Remote + Nunchuk.</summary>
     public uint WiiRemote { get => Settings.Get("wiiRemote", 3u << 8 | 1); private set => Settings.Set("wiiRemote", value); }
     public const string WiiPointer = "dolphin_ir_mode"; // 1: sağ çubuk, 2: fare
+    /// <summary>Oyuna göre takılan aksesuarlar.</summary>
+    public Accessories Fit { get; private init; } = null!;
     bool IsWii => System.ShortId == "wii";
-    uint[] Ports() => CoreInfo.Id == "a5200" ? new uint[] { 257, 1 } : IsWii ? Enumerable.Range(0, 4).Select(p => p < Math.Max(1, EmuThread.Connected.Count) ? WiiRemote : 0).ToArray() : new uint[] { 1, 1 };
+    uint[] Ports() => CoreInfo.Id == "a5200" ? new uint[] { 257, 1 } : IsWii ? Enumerable.Range(0, 4).Select(p => p < Math.Max(1, EmuThread.Connected.Count) ? WiiRemote : 0).ToArray() : Fit.Ports;
     // Oyun kolu yoksa Wii işaretçisini fare yönetir.
-    Dictionary<string, string> Defaults() => CoreInfo.Id == "virtualjaguar" ? new() { ["virtualjaguar_p1_numpad_to_kb"] = "numbers" } : IsWii && EmuThread.Connected.Count == 0 ? new() { [WiiPointer] = "2" } : new();
+    Dictionary<string, string> Defaults() => CoreInfo.Id == "virtualjaguar" ? new() { ["virtualjaguar_p1_numpad_to_kb"] = "numbers" }
+        // Yerleşik AROS ROM'u ikiden çok sürücüyle açılmıyor; Kickstart yoksa disketler tek sürücüde değiştirilir.
+        : CoreInfo.Id == "puae" && !File.Exists(Path.Combine(Paths.Bios, "kick34005.A500")) ? new() { ["puae_floppy_multidrive"] = "disabled" } : IsWii && EmuThread.Connected.Count == 0 ? new() { [WiiPointer] = "2" } : Fit.Options;
     public void SetWiiRemote(uint id) { WiiRemote = id; var ports = Ports(); for (var i = 0; i < ports.Length; i++) { var p = i; Send(ToHost.Port, w => { w.Write(p); w.Write(ports[p]); }); } RebindLater(); }
 
     void Send(ToHost t, Action<BinaryWriter>? body = null) => _ch?.Send((byte)t, body);
@@ -150,12 +157,12 @@ public sealed class GameSession
 
     void Info(BinaryReader r)
     {
-        int w = r.ReadInt32(), h = r.ReadInt32(); var a = r.ReadDouble(); var rw = r.ReadBoolean(); int dc = r.ReadInt32(), di = r.ReadInt32();
+        int w = r.ReadInt32(), h = r.ReadInt32(); var a = r.ReadDouble(); var rw = r.ReadBoolean(); int dc = r.ReadInt32(), di = r.ReadInt32(); var disks = new string[dc]; for (var i = 0; i < dc; i++) disks[i] = r.ReadString(); var takes = r.ReadBoolean();
         var opts = new CoreOption[r.ReadInt32()];
         for (var i = 0; i < opts.Length; i++) { string key = r.ReadString(), label = r.ReadString(), value = r.ReadString(); var vals = new string[r.ReadInt32()]; for (var k = 0; k < vals.Length; k++) vals[k] = r.ReadString(); opts[i] = new CoreOption(key, label, vals) { Value = value }; }
         var labels = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase); for (var n = r.ReadInt32(); n > 0; n--) { var id = r.ReadInt32(); labels[r.ReadString()] = id; } _labels = labels; var types = new (string, uint)[r.ReadInt32()]; for (var i = 0; i < types.Length; i++) types[i] = (r.ReadString(), r.ReadUInt32());
 
-        void Set() { Options = opts; PortTypes = types; DiskCount = dc; DiskIndex = di; _canRewind = rw; if (_fw == 0) { Width = w; Height = h; } Aspect = a; }
+        void Set() { Options = opts; PortTypes = types; DiskCount = dc; DiskIndex = di; Disks = disks; TakesDisks = takes; _canRewind = rw; if (_fw == 0) { Width = w; Height = h; } Aspect = a; }
         if (!_ready.Task.IsCompleted) { Set(); return; } // Launch bitmeden önce: UI henüz okumuyor
         Dispatcher.UIThread.Post(() => { if (Closed) return; Set(); StateChanged?.Invoke(); GeometryChanged?.Invoke(); });
     }
@@ -202,7 +209,7 @@ public sealed class GameSession
     internal unsafe string AudioInfo { get { if (Closed) return "kapalı"; var r = $"{_in->Samples} örnek, tepe {_in->Peak}, aygıt {(_in->AudioOk != 0 ? $"açık {_in->AudioRate} Hz, kuyruk {_in->QueuedMs} ms" : "yok")}"; _in->Peak = 0; return r; } }
 
     // ---- Girdi: EmuThread birkaç milisaniyede bir çağırır ----
-    sealed class Bind { public string Name = ""; public Target T; public int Key; public Pad? Pad; }
+    sealed class Bind { public string Name = ""; public Target T; public int Key; public Pad? Pad; public long Until; }
     readonly List<Bind>[] _binds = Enumerable.Range(0, 8).Select(_ => new List<Bind>()).ToArray(); readonly List<(string Name, int Player, int Key, Pad? Pad)> _special = new(); readonly HashSet<string> _specialDown = new(); readonly HashSet<int> _bound = new(); int _wiiA = -1, _wiiB = -1; float _threshold = 0.5f; volatile bool _focused = true;
     void RebindLater() => EmuThread.Post(Rebind);
 
@@ -243,6 +250,7 @@ public sealed class GameSession
             foreach (var b in _binds[p])
             {
                 var v = Math.Max(EmuThread.Key(b.Key) ? 1f : 0f, padsOn && b.Pad is { } pad ? EmuThread.PadValue(p + 1, pad) : 0f);
+                if (b.T.Hold != 0) { if (v >= _threshold) b.Until = Environment.TickCount64 + 1300; if (Environment.TickCount64 < b.Until) mask |= b.T.Hold; continue; }
                 if (v <= 0) continue; if (b.T.Key > 0) { if (v >= _threshold) typed[b.T.Key >> 3] |= (byte)(1 << (b.T.Key & 7)); continue; }
                 if (!b.T.IsAnalog) { if (v >= _threshold) mask |= 1 << b.T.Button; }
                 else if (b.T.Stick == 0) { if (b.T.Axis == 0) lx += v * b.T.Sign; else ly += v * b.T.Sign; }
@@ -309,7 +317,10 @@ public sealed class GameSession
     public void SetFastForward(bool on) => Send(ToHost.FastForward, w => w.Write(on));
     public void ReopenAudio() => Send(ToHost.AudioDevice, w => w.Write(Settings.Get("audioOutput", "")));
     public void SetOption(string key, string value) { Settings.Set($"coreOption.{CoreInfo.Id}.{key}", value); Send(ToHost.Option, w => { w.Write(key); w.Write(value); }); }
-    public void SetDisk(int i) => Send(ToHost.Disk, w => w.Write(i));
+    internal void SetPort(int port, uint device) => Send(ToHost.Port, w => { w.Write(port); w.Write(device); });
+    public void SetDisk(int i) => Send(ToHost.Disk, w => { w.Write(i); w.Write(""); });
+    /// <summary>Listede olmayan bir diski takar.</summary>
+    public void InsertDisk(string path) => Send(ToHost.Disk, w => { w.Write(-1); w.Write(path); });
     public void ApplyCheats() { var codes = Cheats.Where(c => c.Enabled).Select(c => c.Code).ToArray(); Send(ToHost.Cheats, w => { w.Write(codes.Length); foreach (var c in codes) w.Write(c); }); }
 
     public async Task<SaveState?> Save(string name, double seconds = 20)

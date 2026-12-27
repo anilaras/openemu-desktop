@@ -57,6 +57,10 @@ static class Dev
                     case "load": Log.Write($"TEST yükleme: {await s.Load(Library.StatesFor(s.Game).First(x => x.Name == A(2)))}"); break;
                     case "color": Log.Write($"TEST renk {A(2)}: üst={s.ColorAt(0.5, 0.25)} alt={s.ColorAt(0.5, 0.75)}"); break; case "binds": Log.Write("TEST atamalar: " + s.BindInfo); break; case "wii": s.SetWiiRemote(uint.Parse(A(2))); break;
                     case "pointer": { var pp = A(2).Split(' ').Select(v => double.Parse(v, CultureInfo.InvariantCulture)).ToArray(); s.Pointer(pp[0], pp[1], pp[2] > 0, pp[3] > 0); break; }
+                    case "disks": Log.Write($"TEST diskler: takılı={s.DiskIndex + 1} liste={string.Join(" | ", s.Disks)} takılabilir={s.TakesDisks}"); break; case "disk": s.SetDisk(int.Parse(A(2)) - 1); break; case "insert": s.InsertDisk(A(2)); break;
+                    case "fit": Log.Write($"TEST aksesuar: [{s.Fit.Tags}] kapılar={string.Join(",", s.Fit.Ports.Select(p => p == Accessories.Leave ? "çekirdek" : p.ToString()))} disk={s.Fit.Discs} sbi={s.Fit.NeedsSbi} {string.Join(" ", s.Fit.Options.Select(o => o.Key + "=" + o.Value))}"); break;
+                    case "port": { var pn = A(2).Split(' '); s.SetPort(int.Parse(pn[0]), uint.Parse(pn[1])); break; }
+                    case "mode": Games.CurrentView!.CycleMode(int.Parse(A(2))); break;
                     case "options": Log.Write("TEST seçenekler: " + string.Join("  ", s.Options.Where(o => o.Key.Contains(A(2))).Select(o => $"{o.Key}={o.Value}"))); break;
                     case "shot": s.TakeScreenshot(); break; case "pause": s.SetPaused(true); break; case "resume": s.SetPaused(false); break; case "fast": s.SetFastForward(A(2) == "1"); break; case "reset": s.Reset(); break;
                     case "png": File.WriteAllBytes(A(2), s.Png()!); break; case "close": await s.Close(true); break;
@@ -66,7 +70,7 @@ static class Dev
                 break;
             case "launch": _ = Games.Play(Library.Games.First(g => g.Name == Rest(1))); break; // iletişim kutusu çıkarsa beklemez
             case "set": if (int.TryParse(A(2), out var iv)) Settings.Set(A(1), iv); else if (bool.TryParse(A(2), out var bv)) Settings.Set(A(1), bv); else Settings.Set(A(1), A(2)); break;
-            case "menu": M.Show(w, A(1) == "game" ? Games.Menu(new[] { Library.Games[0] }, null, w.Library_) : A(1) == "options" ? Games.CurrentView!.OptionsMenu(new()) : A(1) == "save" ? Games.CurrentView!.SaveMenu() : App.MainMenu(), new Point(250, 120)); break;
+            case "menu": M.Show(A(1) is "options" or "save" ? Games.CurrentView! : w, A(1) == "game" ? Games.Menu(new[] { Library.Games[0] }, null, w.Library_) : A(1) == "options" ? Games.CurrentView!.OptionsMenu(new()) : A(1) == "save" ? Games.CurrentView!.SaveMenu() : App.MainMenu(), new Point(250, 120)); break;
             case "menushot": { var top = TopLevel.GetTopLevel(M.Last!)!; using var mb = new RenderTargetBitmap(new PixelSize((int)top.Bounds.Width, (int)top.Bounds.Height)); mb.Render(top); mb.Save(A(1)); if (A(2) != "keep") M.Last!.Close(); break; }
             case "full": Games.CurrentView!.ToggleFullScreen(); break;
             case "focus": w.Library_.Side.FocusList(); break;
@@ -118,6 +122,8 @@ static class Dev
             case "rowat": { var (rs, rp) = (w.Library_.Side.DevRow(A(1)), w.RenderScaling); Log.Write($"TEST satir {A(1)}: {rs.X},{rs.Y} genislik={rs.Width}"); break; }
             case "unmapped": foreach (var us in Systems.All) { var no = us.Controls.SelectMany(c => c.Groups).SelectMany(g => g).Where(r => r.Key is not null && !SpecialKeys.IsSpecial(r.Key) && (us.ShortId == "wii" ? null : OpenEmu.Input.RetroMap.For(us, r.Key)) is null).Select(r => $"{r.Key}[{r.Label}]").ToList(); if (no.Count > 0 && us.ShortId != "wii") Log.Write($"TEST tabloda yok {us.ShortId}: {string.Join(" ", no)}"); } break;
             case "log": Log.Write("TEST " + Rest(1)); break;
+            case "fit": { var ag = Library.Games.First(g => g.Name == Rest(2)); var af = Accessories.For(ag, CoreStore.Get(A(1))!); Log.Write($"TEST aksesuar {ag.Name}/{A(1)}: [{af.Tags}] kapılar={string.Join(",", af.Ports.Select(p => p == Accessories.Leave ? "çekirdek" : p.ToString()))} disk={af.Discs} sbi={af.NeedsSbi} eksik={string.Join(";", af.MissingSbi(ag))} takım={string.Join(";", DiskSets.Of(ag).Select(x => x.Name))} {string.Join(" ", af.Options.Select(o => o.Key + "=" + o.Value))}"); break; }
+            case "md5": { var hg = Library.Games.First(g => g.Name == Rest(2)); hg.Md5 = A(1); break; } // tabloda olan bir oyunun yerine geçirir
             case "quit": w.Close(); break;
             default: throw new InvalidDataException(line);
         }

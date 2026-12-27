@@ -128,7 +128,21 @@ public sealed class GameView : Panel
         else { _popup!.IsOpen = false; _popup.Child = null; _hud.Margin = new(0, 0, 0, 19); Children.Add(_hud); }
     }
 
-    void OnSpecial(string k) { switch (k) { case SpecialKeys.Reset: Restart(); break; case SpecialKeys.FullScreen: ToggleFullScreen(); break; case SpecialKeys.Save: SaveAs(); break; case SpecialKeys.Screenshot: _ = Shoot(false); break; } }
+    void OnSpecial(string k) { switch (k) { case SpecialKeys.Reset: Restart(); break; case SpecialKeys.FullScreen: ToggleFullScreen(); break; case SpecialKeys.Save: SaveAs(); break; case SpecialKeys.Screenshot: _ = Shoot(false); break; case SpecialKeys.NextMode: CycleMode(1); break; case SpecialKeys.LastMode: CycleMode(-1); break; } }
+
+    /// <summary>Çekirdeğin görüntü kipleri (macOS'taki "Display Modes"): palet, renk düzeltme, ekran yerleşimi… İlk sıradaki kısayolla değişir.</summary>
+    static readonly Dictionary<string, string[]> ModeKeys = new()
+    {
+        ["nestopia"] = new[] { "nestopia_palette", "nestopia_nospritelimit" }, ["fceumm"] = new[] { "fceumm_palette", "fceumm_nospritelimit" }, ["gambatte"] = new[] { "gambatte_gb_colorization", "gambatte_gb_internal_palette", "gambatte_gbc_color_correction" },
+        ["bsnes"] = new[] { "bsnes_blur_emulation", "bsnes_mode7_scale", "bsnes_ppu_no_sprite_limit" }, ["mednafen_vb"] = new[] { "vb_color_mode", "vb_3dmode" }, ["stella"] = new[] { "stella_console", "stella_palette" }, ["vice_x64"] = new[] { "vice_c64_model" },
+        ["desmume"] = new[] { "desmume_screens_layout", "desmume_screens_gap" }, ["melondsds"] = new[] { "melonds_screen_layout1", "melonds_screen_gap" }, ["genesis_plus_gx"] = new[] { "genesis_plus_gx_lcd_filter" }, ["mgba"] = new[] { "mgba_gb_colors" },
+    };
+    List<CoreOption> Modes()
+    {
+        var c = Session.CoreInfo.Id; if (c == "genesis_plus_gx" && Session.System.ShortId != "gg" || c == "mgba" && Session.System.ShortId != "gb" || !ModeKeys.TryGetValue(c, out var keys)) return new();
+        return keys.Select(k => Session.Options.FirstOrDefault(o => o.Key == k)).OfType<CoreOption>().Where(o => o.Values.Length > 1).ToList();
+    }
+    internal void CycleMode(int step) { if (Modes().FirstOrDefault() is not { } o) return; var n = o.Values.Length; Session.SetOption(o.Key, o.Values[((Array.IndexOf(o.Values, o.Value) + step) % n + n) % n]); }
 
     // ---- Eylemler ----
     public void Quick(int slot, bool load) { if (load) Session.QuickLoad(slot); else Session.QuickSave(slot); }
@@ -174,19 +188,33 @@ public sealed class GameView : Panel
         var s = Session; yield return M.Item(L.T("Edit Game Controls…"), () => App.ShowPreferences(PrefTab.Controls, s.System));
         var ch = new List<Control> { M.Item(L.T("Add Cheat…"), AddCheat) }; if (s.Cheats.Count > 0) ch.Add(M.Sep); ch.AddRange(s.Cheats.Select(c => M.Item(c.Name, () => { c.Enabled = !c.Enabled; s.ApplyCheats(); }, check: c.Enabled))); yield return M.Sub(L.T("Select Cheat"), ch);
         var cores = CoreStore.For(s.System).Where(c => c.Installed).OrderBy(c => c.Name).ToList(); if (cores.Count > 1) yield return M.Sub(L.T("Select Core"), cores.Select(c => M.Item(c.Name, () => SwitchCore(c), check: c == s.CoreInfo)));
-        if (s.DiskCount > 1) yield return M.Sub(L.T("Select Disc"), Enumerable.Range(0, s.DiskCount).Select(i => M.Item(L.F("Disc %u", i + 1), () => s.SetDisk(i), check: i == s.DiskIndex)));
+        var insert = s.TakesDisks && s.System.IsComputer;
+        if (s.DiskCount > 1 || insert)
+        {
+            // Adlarda numara varsa menü onu izler: liste, açılan diskle başlayabilir.
+            var no = s.Disks.Select(DiskSets.Number).ToList(); var named = no.All(n => n > 0) && no.Distinct().Count() == no.Count;
+            var disks = Enumerable.Range(0, s.DiskCount).OrderBy(i => named ? no[i] : i).Select(i => (Control)M.Item(L.F("Disc %u", named ? no[i] : i + 1) + (s.DiskCount > 1 && s.Disks[i].Length > 0 && s.System.IsComputer ? "   " + Shorten(s.Disks[i]) : ""), () => s.SetDisk(i), check: i == s.DiskIndex)).ToList();
+            if (insert) { disks.Add(M.Sep); disks.Add(M.Item(L.T("Insert Disk…"), InsertDisk)); } yield return M.Sub(L.T("Select Disc"), disks);
+        }
         if (s.System.UsesMouse) yield return M.Item(L.T("Capture Mouse on Click"), () => ClickLocks = !ClickLocks, check: ClickLocks, keys: "Ctrl+F10");
         if (s.System.ShortId == "wii" && s.PortTypes.Count > 1)
         {
             var ir = s.Options.FirstOrDefault(o => o.Key == GameSession.WiiPointer)?.Value; var wii = s.PortTypes.Where(t => t.Id != 0).Select(t => (Control)M.Item(t.Name, () => s.SetWiiRemote(t.Id), check: t.Id == s.WiiRemote)).ToList();
             wii.Add(M.Sep); wii.Add(M.Item(L.T("Pointer: Mouse"), () => s.SetOption(GameSession.WiiPointer, "2"), check: ir == "2")); wii.Add(M.Item(L.T("Pointer: Right Stick"), () => s.SetOption(GameSession.WiiPointer, "1"), check: ir is "0" or "1")); yield return M.Sub(L.T("Select Wii Controller"), wii);
         }
-        // Orijinaldeki "Select Display Mode" yerine libretro çekirdeğinin kendi ayarları.
+        if (Modes() is { Count: > 0 } modes) { IEnumerable<Control> Values(CoreOption o) => o.Values.Select(v => M.Item(v, () => s.SetOption(o.Key, v), check: v == o.Value)); yield return M.Sub(L.T("Select Display Mode"), modes.Count == 1 ? Values(modes[0]) : modes.Select(o => (Control)M.Sub(o.Label, Values(o)))); }
         if (s.Options.Any(o => o.Values.Length > 1)) yield return M.Sub(L.T("Edit Core Options"), s.Options.Where(o => o.Values.Length > 1).Select(o => (Control)M.Sub(o.Label, o.Values.Select(v => M.Item(v, () => s.SetOption(o.Key, v), check: v == o.Value)))).Append(M.Sep).Append(M.Item(L.T("Restart required"), null, false)));
         var cur = Shaders.For(s.System).Name; yield return M.Sub(L.T("Select Shader"), new Control[] { M.Item(L.T("Configure Shader…"), ConfigureShader), M.Sep }.Concat(Filters.Names.Where(Filters.Available).Select(n => M.Item(n, () => Shaders.Select(s.System, n), check: n == cur))));
         yield return _win is GameWindow g ? M.Sub(L.T("Select Scale"), g.ScaleMenu()) : M.Item(L.T("Select Scale"), null, false);
         if (!Settings.AudioInMenu) yield break; var dev = Settings.Get("audioOutput", "");
         yield return M.Sub(L.T("Select Audio Output Device"), audio.Select(d => (Control)M.Item(d.Name, () => { Settings.Set("audioOutput", d.Name); s.ReopenAudio(); }, check: d.Name == dev)).Prepend(M.Sep).Prepend(M.Item(L.T("System Default"), () => { Settings.Set("audioOutput", ""); s.ReopenAudio(); }, check: dev.Length == 0)));
+    }
+    /// <summary>Uzun disk adlarında ayırt edici olan son kısım kalır: "Monkey Isl…(Disk 2 of 11)".</summary>
+    static string Shorten(string s) => s.Length <= 44 ? s : s[..16].TrimEnd() + "…" + s[^27..];
+    async void InsertDisk()
+    {
+        if (_win is null) return; var ext = Session.System.Extensions.Where(e => e is not ("m3u" or "exe" or "com" or "bat" or "conf")).Append("zip").ToHashSet();
+        var f = await Ask(() => Games.Pick(_win, false, ext)); if (f.Count > 0 && !Session.Closed) Session.InsertDisk(Path.GetFullPath(f[0]));
     }
     async void SwitchCore(CoreInfo c)
     {
