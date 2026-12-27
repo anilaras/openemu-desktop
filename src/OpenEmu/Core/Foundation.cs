@@ -323,6 +323,8 @@ public static partial class L
         ["Unreadable"] = ("Unexpected error:", "Beklenmeyen hata:"),
         ["Adaptive Sync"] = ("Enable adaptive sync for supported displays (full screen)", "Destekleyen ekranlarda uyarlanır yenilemeyi aç (tam ekran)"),
         ["Animate Interface"] = ("Animate transitions and lists", "Geçişleri ve listeleri canlandır"),
+        ["Import Checking"] = ("Checking", "Denetleniyor"), ["Import Unpacking"] = ("Unpacking", "Arşiv açılıyor"), ["Import Copying"] = ("Copying", "Kopyalanıyor"), ["Import Estimating"] = ("Estimating time left…", "Kalan süre hesaplanıyor…"),
+        ["Import Minutes Left"] = ("About %ld min left", "Yaklaşık %ld dk kaldı"), ["Import Almost Done"] = ("Less than a minute left", "Bir dakikadan az kaldı"), ["No Space"] = ("Not enough disk space:", "Diskte yeterli yer yok:"),
         ["Library Not Found"] = ("The library at “%@” was not found. If it is on another drive, connect the drive and choose the library again.", "“%@” konumundaki kütüphane bulunamadı. Başka bir sürücüdeyse sürücüyü takıp kütüphaneyi yeniden seç."),
         ["Archive Damaged"] = ("The archive is damaged or its format is not supported.", "Arşiv bozuk ya da biçimi desteklenmiyor."),
         ["Name"] = ("Name", "Ad"),

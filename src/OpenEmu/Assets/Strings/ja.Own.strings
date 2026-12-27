@@ -100,3 +100,10 @@
 "Unreadable" = "予期しないエラー:";
 "Insert Cart/Disk/Tape…" = "カートリッジ/ディスク/テープを挿入…";
 "Animate Interface" = "画面の切り替えとリストをアニメーション表示";
+"Import Checking" = "確認中";
+"Import Unpacking" = "展開中";
+"Import Copying" = "コピー中";
+"Import Estimating" = "残り時間を計算中…";
+"Import Minutes Left" = "残り約%ld分";
+"Import Almost Done" = "残り1分未満";
+"No Space" = "ディスクの空き容量が足りません:";

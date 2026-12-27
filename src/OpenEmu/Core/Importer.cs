@@ -23,7 +23,7 @@ public static partial class Importer
     /// <summary>Sistemi otomatik belirlenemeyen dosyalar.</summary>
     public static readonly List<Pending> Issues = new();
     /// <summary>İçe aktarılamayan dosyalar; bitince tek uyarıda gösterilir (GameScannerViewController.showFailedImportItems).</summary>
-    public enum FailKind { AlreadyInLibrary, NoSystem, Compressed, EmptyFile, Unreadable, MissingFiles, NotText, NoPermission, BadCue, BadGdi, Ecm }
+    public enum FailKind { AlreadyInLibrary, NoSystem, Compressed, EmptyFile, Unreadable, MissingFiles, NotText, NoPermission, BadCue, BadGdi, Ecm, NoSpace }
     public sealed record Failure(FailKind Kind, string File, string Detail = "");
     public static readonly List<Failure> Failures = new();
     public static bool ScanningFolder { get; private set; }
@@ -32,11 +32,31 @@ public static partial class Importer
     /// <summary>Kuyruk bittiğinde, eklenen oyun sayısıyla.</summary>
     public static event Action<int>? Finished;
     static int _added;
-    internal static readonly string TempDir = Path.Combine(Path.GetTempPath(), "openemu-import-" + Environment.ProcessId);
+    /// <summary>Geçici klasör kütüphanenin içindedir: biten dosya yeniden kopyalanmadan yerine taşınır, sistem sürücüsü dolmaz.</summary>
+    internal static string TempDir => Path.Combine(Library.Root, TempRoot, Environment.ProcessId.ToString());
+    const string TempRoot = ".import";
+    internal static CancellationToken Token => _cts.Token;
+    static readonly Dictionary<string, string> Sums = new(StringComparer.Ordinal);
+
+    // ---- Sıranın bayt olarak ilerlemesi: kalan süre buradan hesaplanır ----
+    static long _bytes, _doneBytes, _itemBytes; static readonly Queue<(long At, double Bytes)> Speed = new();
+    static long SizeOf(string p) { try { return File.Exists(p) ? new FileInfo(p).Length : 0; } catch { return 0; } }
+    static double Moved => _doneBytes + _itemBytes * Transfer.Part;
+    /// <summary>Bütün sıranın 0–1 arası ilerlemesi.</summary>
+    public static double Overall => _bytes > 0 ? Math.Clamp(Moved / _bytes, 0, 1) : Done / (double)Math.Max(1, Total);
+    /// <summary>Kalan süre; henüz kestirilemiyorsa null.</summary>
+    public static TimeSpan? Left
+    {
+        get
+        {
+            var now = Environment.TickCount64; if (Paused) { Speed.Clear(); return null; } Speed.Enqueue((now, Moved)); while (Speed.Count > 2 && now - Speed.Peek().At > 12_000) Speed.Dequeue();
+            var (t0, b0) = Speed.Peek(); if (now - t0 < 2500 || Moved - b0 < 1) return null; return TimeSpan.FromMilliseconds((_bytes - Moved) / ((Moved - b0) / (now - t0)));
+        }
+    }
 
     public static void Import(IEnumerable<string> paths, GameSystem? hint = null, long? collection = null)
     {
-        foreach (var p in paths) { Queue.Enqueue(new(p, hint, collection)); Total++; }
+        foreach (var p in paths) { Queue.Enqueue(new(p, hint, collection)); Total++; _bytes += SizeOf(p); }
         if (_running || Queue.Count == 0) return;
         _running = true; _added = 0; _cts = new();
         _ = Run(_cts.Token);
@@ -51,17 +71,19 @@ public static partial class Importer
             while (Queue.Count > 0 && !ct.IsCancellationRequested)
             {
                 if (Paused) { await Task.Delay(100, CancellationToken.None); continue; }
-                var item = Queue.Dequeue();
+                var item = Queue.Dequeue(); _itemBytes = SizeOf(item.Path); Transfer.End();
                 CurrentName = Path.GetFileName(item.Path.TrimEnd('/', '\\')); Progress?.Invoke();
                 try { await Process(item); }
+                catch (OperationCanceledException) { }
+                catch (Exception e) when (Transfer.IsFull(e)) { Fail(FailKind.NoSpace, item.Path); }
                 catch (UnauthorizedAccessException) { Fail(FailKind.NoPermission, item.Path); }
                 catch (Exception e) { Log.Write($"içe aktarma {item.Path}: {e}"); Fail(FailKind.Unreadable, item.Path, e.Message); }
-                Done++; Progress?.Invoke();
+                Done++; _doneBytes += _itemBytes; _itemBytes = 0; Transfer.End(); if (Issues.Count == 0) CleanTemp(); Progress?.Invoke();
             }
         }
         finally
         {
-            _running = false; Done = Total = 0; Paused = false;
+            _running = false; _bytes = _doneBytes = _itemBytes = 0; Speed.Clear(); Transfer.End(); Done = Total = 0; Paused = false;
             Progress?.Invoke();
             Library.NotifyChanged();
             Finished?.Invoke(_added);
@@ -80,7 +102,7 @@ public static partial class Importer
                 var z = Path.Combine(Paths.Ensure(Path.Combine(TempDir, Guid.NewGuid().ToString("N"))), Paths.SafeName(Path.GetFileName(d.TrimEnd('/', '\\'))) + ".dosz");
                 await Task.Run(() => ZipFile.CreateFromDirectory(d, z, CompressionLevel.Fastest, false)); await AddGame(z, Dos!, item.CollectionId, true);
             }
-            foreach (var f in files) { Queue.Enqueue(item with { Path = f }); Total++; }
+            foreach (var f in files) { Queue.Enqueue(item with { Path = f }); Total++; _bytes += SizeOf(f); }
             return;
         }
         if (!File.Exists(item.Path)) return;
@@ -123,10 +145,12 @@ public static partial class Importer
 
     public static async Task Resolve(Pending p, GameSystem? system)
     {
-        Issues.Remove(p);
+        Issues.Remove(p); if (_cts.IsCancellationRequested && !_running) _cts = new();
         if (system is not null)
         {
             try { await AddGame(p.Path, system, p.CollectionId, p.FromArchive); }
+            catch (OperationCanceledException) { }
+            catch (Exception e) when (Transfer.IsFull(e)) { Fail(FailKind.NoSpace, p.Path); }
             catch (Exception e) { Log.Write($"içe aktarma {p.Path}: {e}"); Fail(FailKind.Unreadable, p.Path, e.Message); }
             Library.NotifyChanged();
         }
@@ -136,22 +160,26 @@ public static partial class Importer
 
     static async Task AddGame(string path, GameSystem system, long? collection, bool temp)
     {
-        var md5 = await Task.Run(() => HashFile(path));
+        var ct = Token; var copy = temp || Settings.CopyToLibrary && !NeedsFolder(path); string? staged = null; string? md5 = null; if (temp) Sums.Remove(path, out md5);
+        // Büyük dosya bir kez okunur: kopyalanırken özeti de çıkarılır. Aynı boyda bir oyun varsa önce onun aynısı mı diye bakılır.
+        var size = SizeOf(path); if (md5 is null && copy && !temp && size > 64 << 20 && !InLibrary(path) && !Disc.References(path).Any() && !Library.Games.Any(g => g.SystemId == system.Id && SizeOf(g.FullPath) == size))
+            md5 = await Task.Run(() => { Transfer.NeedSpace(Library.Root, size); staged = Path.Combine(Paths.Ensure(Path.Combine(TempDir, Guid.NewGuid().ToString("N"))), Path.GetFileName(path)); Transfer.Begin(Transfer.Phase.Copying, size); return Transfer.Copy(path, staged, true, ct); }, CancellationToken.None);
+        md5 ??= await Task.Run(() => Transfer.Hash(path, ct), CancellationToken.None);
         var existing = Library.FindMd5(md5, system.Id);
         if (existing is not null)
         {
             // Dosyası kaybolmuş oyun yeniden eklenirse yolunu onar.
             if (existing.FileMissing || existing.SourceUrl is not null)
             {
-                existing.RomPath = Library.Relative(await Task.Run(() => Store(path, system, temp || Settings.CopyToLibrary)));
+                existing.RomPath = Library.Relative(await Task.Run(() => Store(path, system, temp || Settings.CopyToLibrary, temp, staged, ct), CancellationToken.None));
                 existing.SourceUrl = null; Library.Save(existing);
             }
             else if (collection is null) Fail(FailKind.AlreadyInLibrary, path, existing.System?.Name ?? "");
             AddToCollection(existing, collection); LastAdded = existing;
-            if (temp) TryDeleteTemp(path);
+            if (temp) TryDeleteTemp(path); if (staged is not null) TryDeleteTemp(staged);
             return;
         }
-        var stored = await Task.Run(() => Store(path, system, temp || Settings.CopyToLibrary && !NeedsFolder(path)));
+        var stored = await Task.Run(() => Store(path, system, copy, temp, staged, ct), CancellationToken.None); if (staged is not null) TryDeleteTemp(staged);
         if (temp) TryDeleteTemp(path);
         var game = new Game { SystemId = system.Id, RawName = Path.GetFileNameWithoutExtension(path), RomPath = Library.Relative(stored), Md5 = md5 };
         Library.Add(game); _added++; LastAdded = game;
@@ -180,7 +208,7 @@ public static partial class Importer
     public static async Task Consolidate(Game g)
     {
         if (g.System is not { } s || !Path.IsPathRooted(g.RomPath) || !File.Exists(g.FullPath) || NeedsFolder(g.FullPath)) return;
-        var p = g.FullPath; g.RomPath = Library.Relative(await Task.Run(() => Store(p, s, true))); Library.Save(g);
+        var p = g.FullPath; g.RomPath = Library.Relative(await Task.Run(() => Store(p, s, true, false, null, CancellationToken.None))); Library.Save(g);
     }
 
     public static string Ext(string p) => Path.GetExtension(p).TrimStart('.').ToLowerInvariant();
@@ -243,8 +271,9 @@ public static partial class Importer
         main ??= files.Where(e => known.Contains(Ext(e.Name))).ToList() is { Count: > 0 } roms && !LooksArcade(files) ? roms.OrderByDescending(e => e.Length).First() : null;
         if (main is null) return null;
         var dir = Paths.Ensure(Path.Combine(TempDir, Guid.NewGuid().ToString("N")));
-        a.Extract(dir, e => disc || e.Path == main.Path, true);
-        return Path.Combine(dir, Paths.SafeName(main.Name));
+        try { foreach (var (f, sum) in a.Extract(dir, e => disc || e.Path == main.Path, true)) Sums[f] = sum; }
+        catch { try { Directory.Delete(dir, true); } catch (IOException) { } throw; } // yarım kalan GB'lar uygulama kapanana dek yer kaplamasın
+        return Path.GetFullPath(Path.Combine(dir, Paths.SafeName(main.Name)));
     }
 
     // Arcade setleri çok sayıda küçük .bin/.rom parçasından oluşur.
@@ -259,39 +288,47 @@ public static partial class Importer
         try { if (Path.GetFullPath(p).StartsWith(Path.GetFullPath(TempDir))) Directory.Delete(Path.GetDirectoryName(p)!, true); } catch { }
     }
 
-    public static void Cleanup() { try { if (Directory.Exists(TempDir)) Directory.Delete(TempDir, true); } catch { } }
+    public static void Cleanup() { try { if (Directory.Exists(TempDir)) Directory.Delete(TempDir, true); var root = Path.GetDirectoryName(TempDir)!; if (Directory.Exists(root) && !Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root); } catch { } }
+    static void CleanTemp() { Sums.Clear(); }
+    /// <summary>Çökme ya da elektrik kesintisinden kalan yarım kopyalar açılışta silinir.</summary>
+    public static void CleanStale()
+    {
+        static bool Gone(string n) { if (!int.TryParse(n, out var id) || id == Environment.ProcessId) return false; try { using var p = System.Diagnostics.Process.GetProcessById(id); return !p.ProcessName.Contains("OpenEmu", StringComparison.OrdinalIgnoreCase); } catch (ArgumentException) { return true; } }
+        var root = Path.Combine(Library.Root, TempRoot);
+        try { if (Directory.Exists(root)) { foreach (var d in Directory.GetDirectories(root)) if (Gone(Path.GetFileName(d))) Directory.Delete(d, true); if (!Directory.EnumerateFileSystemEntries(root).Any()) Directory.Delete(root); } } catch (Exception e) when (e is IOException or UnauthorizedAccessException) { Log.Write($"geçici klasör: {e.Message}"); }
+    }
+    static bool InLibrary(string path) => Path.GetFullPath(path).StartsWith(Path.GetFullPath(Library.RomsDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
 
-    static string Store(string path, GameSystem system, bool copy)
+    /// <param name="staged">Özeti çıkarılırken geçici klasöre kopyalanmış olan dosya; yalnızca yerine taşınır.</param>
+    static string Store(string path, GameSystem system, bool copy, bool temp, string? staged, CancellationToken ct)
     {
         if (!copy) return Path.GetFullPath(path);
         var full = Path.GetFullPath(path);
-        if (full.StartsWith(Path.GetFullPath(Library.RomsDir) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) return full;
+        if (InLibrary(path)) return full;
         var dir = Paths.Ensure(Path.Combine(Library.RomsDir, Paths.SafeName(system.Name)));
         var refs = Disc.References(path).Where(File.Exists).ToList();
         if (refs.Count == 0)
         {
             var dst = Paths.Unique(Path.Combine(dir, Path.GetFileName(path)));
-            File.Copy(path, dst); return dst;
+            if (staged is not null || temp) { File.Move(staged ?? path, dst); return dst; }
+            var part = Path.Combine(Paths.Ensure(Path.Combine(TempDir, Guid.NewGuid().ToString("N"))), Path.GetFileName(path)); Transfer.NeedSpace(Library.Root, SizeOf(path)); Transfer.Begin(Transfer.Phase.Copying, SizeOf(path));
+            Transfer.Copy(path, part, false, ct); File.Move(part, dst); TryDeleteTemp(part); return dst;
         }
-        var gameDir = Paths.Ensure(Paths.Unique(Path.Combine(dir, Paths.SafeName(Path.GetFileNameWithoutExtension(path)))));
+        // Çok parçalı disk: hepsi geçici klasörde toplanır, tamamlanınca klasör yerine taşınır.
+        var gameDir = Paths.Ensure(Path.Combine(TempDir, Guid.NewGuid().ToString("N"))); var all = refs.Append(full).Distinct().ToList(); var bytes = all.Sum(SizeOf);
+        if (!temp) { Transfer.NeedSpace(Library.Root, bytes); Transfer.Begin(Transfer.Phase.Copying, bytes); }
         File.WriteAllText(Path.Combine(gameDir, ".oedisc"), "");
         var baseDir = Path.GetDirectoryName(full)!;
-        foreach (var f in refs.Append(full).Distinct())
+        try { foreach (var f in all)
         {
             var rel = Path.GetRelativePath(baseDir, f);
             if (rel.StartsWith("..") || Path.IsPathRooted(rel)) rel = Path.GetFileName(f);
             var dst = Path.Combine(gameDir, rel);
             Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-            File.Copy(f, dst, true);
-        }
-        return Path.Combine(gameDir, Path.GetFileName(path));
-    }
-
-    /// <summary>Dosyanın kendisi (diskli oyunlarda cue/gdi/m3u metni) üzerinden hesaplanır.</summary>
-    static string HashFile(string path)
-    {
-        using var md5 = MD5.Create(); using var s = File.OpenRead(path);
-        return Convert.ToHexString(md5.ComputeHash(s)).ToLowerInvariant();
+            if (temp) File.Move(f, dst, true); else Transfer.Copy(f, dst, false, ct);
+        } }
+        catch { if (!temp) try { Directory.Delete(gameDir, true); } catch (IOException) { } throw; }
+        var home = Paths.Unique(Path.Combine(dir, Paths.SafeName(Path.GetFileNameWithoutExtension(path)))); Directory.Move(gameDir, home); return Path.Combine(home, Path.GetFileName(path));
     }
 
     // ---- Sistem belirleme ----

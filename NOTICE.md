@@ -36,3 +36,8 @@ Commodore 64, Jaguar, MSX, PlayStation 2, Pokémon mini, Supervision and VMU, an
 
 No emulator core, game or BIOS file is included. Cores are downloaded from the libretro build server when you ask for them,
 and each has its own licence, linked from the Cores page of the app.
+
+## Cover art
+
+Covers are not included. The app downloads them, for games in your library, from the [libretro-thumbnails](https://github.com/libretro-thumbnails) archive;
+the artwork belongs to its respective owners.

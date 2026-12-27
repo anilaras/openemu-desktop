@@ -418,16 +418,41 @@ public static class GameInfo
         try
         {
             await EnsureDatabase();
-            if (!File.Exists(DbPath)) return;
-            var info = await Lookup(game);
-            if (info is null || Cancelled.Contains(game.Id) || !Library.Games.Contains(game)) return;
-            if (!string.IsNullOrEmpty(info.Title)) game.Title = info.Title;
-            game.Description = info.Description ?? game.Description;
-            Library.Save(game); Library.NotifyChanged();
-            if (!string.IsNullOrEmpty(info.CoverUrl)) await SetBoxFromUrl(game, info.CoverUrl);
+            var info = File.Exists(DbPath) ? await Lookup(game) : null;
+            if (Cancelled.Contains(game.Id) || !Library.Games.Contains(game)) return;
+            if (info is not null)
+            {
+                if (!string.IsNullOrEmpty(info.Title)) game.Title = info.Title;
+                game.Description = info.Description ?? game.Description;
+                Library.Save(game); Library.NotifyChanged();
+            }
+            await FindCover(game, info);
         }
         catch (Exception e) { Log.Write($"oyun bilgisi ({game.Name}): {e.Message}"); }
         finally { game.Downloading = false; Library.NotifyChanged(); }
+    }
+
+    static async Task<bool> FindCover(Game game, Info? info)
+    {
+        if (game.System is not { } sys) return false; var hit = await BoxArt.Find(sys.ShortId, new[] { game.RawName, info?.File, info?.Title });
+        if (hit is not { } c || Cancelled.Contains(game.Id) || !Library.Games.Contains(game)) return false; SetBox(game, c.Image, c.Ext); return true;
+    }
+
+    /// <summary>Kapağı olmayan oyunlar için, her oyuna bir kez: önceki sürümler kapakları indiremiyordu.</summary>
+    public static async Task FillMissing()
+    {
+        var tried = Settings.Get("coversTried", new HashSet<long>()); var todo = Library.Games.Where(g => g.BoxPath is null && g.SourceUrl is null && !g.Downloading && !tried.Contains(g.Id)).ToList(); if (todo.Count == 0) return;
+        await EnsureDatabase(); int found = 0, failed = 0; string? error = null; var next = new Queue<Game>(todo);
+        async Task Worker()
+        {
+            while (next.TryDequeue(out var g))
+            {
+                if (failed >= 5) return; // bağlantı yok: sonraki açılışta sürdürülür
+                if (g.BoxPath is not null || !Library.Games.Contains(g)) continue; g.Downloading = true; Library.NotifyChanged();
+                try { if (await FindCover(g, File.Exists(DbPath) ? await Lookup(g) : null)) found++; tried.Add(g.Id); } catch (Exception e) { failed++; error = e.Message; } finally { g.Downloading = false; Library.NotifyChanged(); }
+            }
+        }
+        await Task.WhenAll(Worker(), Worker(), Worker(), Worker()); Settings.Set("coversTried", tried); Log.Write($"eksik kapaklar: {todo.Count} oyundan {found} tanesi bulundu" + (error is null ? "" : $", {failed} hata: {error}"));
     }
 
     public static async Task SetBoxFromUrl(Game game, string url)
@@ -447,7 +472,7 @@ public static class GameInfo
         try { if (old is not null) File.Delete(old); } catch { }
     }
 
-    sealed record Info(string? Title, string? CoverUrl, string? Description, string? Region);
+    sealed record Info(string? Title, string? File, string? Description, string? Region);
 
     static async Task<Info?> Lookup(Game game)
     {
@@ -483,7 +508,7 @@ public static class GameInfo
     {
         using var c = db.CreateCommand();
         c.CommandText = $"""
-            SELECT DISTINCT releaseTitleName, releaseCoverFront, releaseDescription, regionName
+            SELECT DISTINCT releaseTitleName, romExtensionlessFileName, releaseDescription, regionName
             FROM ROMs rom LEFT JOIN RELEASES release USING (romID) LEFT JOIN REGIONS region ON (regionLocalizedID=region.regionID)
             WHERE {where} AND rom.systemID=(SELECT systemID FROM SYSTEMS WHERE systemOEID=$s)
             """;

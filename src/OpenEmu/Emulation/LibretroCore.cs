@@ -93,7 +93,8 @@ public sealed unsafe class LibretroCore : IDisposable
     public Func<string, string?>? LoadOption;
 
     uint[] _frame = Array.Empty<uint>();
-    short[] _audio = new short[8192]; int _audioCount;
+    // Ses yalnızca retro_run içinde gelmez: Dolphin gibi çekirdekler onu kendi iş parçacığından, kareler arasında da gönderir.
+    short[] _audio = new short[8192], _heard = new short[8192]; int _audioCount; readonly object _audioGate = new(); bool _retime, _shared, _offThread; int _runThread;
 
     // ---- İşlev göstergeleri ----
     readonly delegate* unmanaged[Cdecl]<void> _run, _reset, _deinit, _unload;
@@ -184,11 +185,14 @@ public sealed unsafe class LibretroCore : IDisposable
 
     public void Run()
     {
-        _audioCount = 0;
+        _runThread = System.Environment.CurrentManagedThreadId;
         if (_frameTime.Callback != null) _frameTime.Callback(_frameTime.Reference);
         if (_hasHw) Hw!.Bind();
         _run();
-        if (_audioCount > 0) OnAudio?.Invoke(_audio, _audioCount);
+        // Dolphin açılışta 119,88 Hz bildirir, oyun ekranı kurunca 59,94'e iner; bunu yalnızca görüntü ölçüsü iletisiyle duyurur.
+        if (_retime) { _retime = false; AvInfo av; ((delegate* unmanaged[Cdecl]<AvInfo*, void>)Fn("retro_get_system_av_info"))(&av); if (av.Fps is > 1 and < 1000 && Math.Abs(av.Fps - Fps) > 0.001) { Fps = av.Fps; OnTimingChanged?.Invoke(); } }
+        int n; lock (_audioGate) { n = _audioCount; (_audio, _heard) = (_heard, _audio); _audioCount = 0; if (_audio.Length < _heard.Length) _audio = new short[_heard.Length]; }
+        if (n > 0) OnAudio?.Invoke(_heard, n);
     }
 
     public void Reset() => _reset();
@@ -262,7 +266,7 @@ public sealed unsafe class LibretroCore : IDisposable
         {
             _gameLoaded = _initialized = false;
             Hw?.Dispose(); Hw = null;
-            NativeLibrary.Free(_lib);
+            // Kütüphane boşaltılmaz: süreç az sonra kapanır, Dolphin'in geride kalan iş parçacıkları ise boşaltılan kodda kilitlenir.
             _cur = null;
             foreach (var s in _strings.Concat(_valueCache.Values)) Marshal.FreeCoTaskMem(s);
             if (_gameData != 0) NativeMemory.Free((void*)_gameData);
@@ -337,9 +341,13 @@ public sealed unsafe class LibretroCore : IDisposable
 
     void PushAudio(short* data, int frames)
     {
-        var need = _audioCount + frames * 2;
-        if (need > _audio.Length) Array.Resize(ref _audio, Math.Max(need, _audio.Length * 2));
-        new Span<short>(data, frames * 2).CopyTo(_audio.AsSpan(_audioCount)); _audioCount = need;
+        if (!_offThread && System.Environment.CurrentManagedThreadId != _runThread) { _offThread = true; Log.Write($"{CoreId}: sesi kendi iş parçacığından gönderiyor"); }
+        lock (_audioGate)
+        {
+            if (_audioCount > 200_000) _audioCount = 0; // kimse okumuyorsa (duraklatılmış) birikmesin
+            var need = _audioCount + frames * 2; if (need > _audio.Length) Array.Resize(ref _audio, Math.Max(need, _audio.Length * 2));
+            new Span<short>(data, frames * 2).CopyTo(_audio.AsSpan(_audioCount)); _audioCount = need;
+        }
     }
 
     [UnmanagedCallersOnly(CallConvs = new[] { typeof(CallConvCdecl) })]
@@ -364,7 +372,8 @@ public sealed unsafe class LibretroCore : IDisposable
     static void CoreLog(int level, byte* fmt, nint a, nint b, nint c, nint d)
     {
         if (level < 2 || Utf8(fmt) is not { } text) return;
-        try { Log.Write($"[çekirdek] {Format(text, stackalloc nint[] { a, b, c, d }).TrimEnd()}"); } catch (Exception e) { Log.Write($"[çekirdek] {text.TrimEnd()} ({e.Message})"); }
+        // NVIDIA sürücüsü her gölgelendirici için yüzlerce satır uyarı yazar; bunlar günlüğe alınmaz.
+        try { var line = Format(text, stackalloc nint[] { a, b, c, d }).TrimEnd(); if (!line.Contains("linked with warnings")) Log.Write($"[çekirdek] {line}"); } catch (Exception e) { Log.Write($"[çekirdek] {text.TrimEnd()} ({e.Message})"); }
     }
     static string Format(string f, ReadOnlySpan<nint> args)
     {
@@ -437,7 +446,7 @@ public sealed unsafe class LibretroCore : IDisposable
                     var hw = (HwRender*)data;
                     if (hw->ContextType is not (1 or 3)) return false;       // yalnızca OpenGL / OpenGL Core
                     Hw?.Dispose(); Hw = HwContextFactory?.Invoke(hw->ContextType == 3, (int)hw->VersionMajor, (int)hw->VersionMinor);
-                    if (Hw is null) return false;
+                    if (Hw is null) return false; Hw.KeepState = _shared || CoreId == "dolphin"; // Dolphin, OpenGL Core ile açılınca bunu istemeyi unutuyor
                     delegate* unmanaged[Cdecl]<nuint> fb = &CurrentFramebuffer; delegate* unmanaged[Cdecl]<byte*, nint> pa = &ProcAddress;
                     hw->GetFramebuffer = (nint)fb; hw->GetProcAddress = (nint)pa;
                     _hw = *hw; _hasHw = true; return true;
@@ -473,8 +482,9 @@ public sealed unsafe class LibretroCore : IDisposable
             case 30: *(nint*)data = _systemDir; return true;                 // GET_CORE_ASSETS_DIRECTORY
             case 31: *(nint*)data = _saveDir; return true;
             case 32: ApplyAv(*(AvInfo*)data); if (_hasHw && _gameLoaded) Hw?.Prepare(_maxW, _maxH, _hw.Depth != 0, _hw.Stencil != 0); OnTimingChanged?.Invoke(); return true;
-            case 37: ApplyGeo(*(Geometry*)data); OnTimingChanged?.Invoke(); return true;
-            case 34 or 36 or 42 or 44 or 55 or 65 or 69: return cmd is 36 or 44 or 55; // bilgi amaçlı
+            case 37: ApplyGeo(*(Geometry*)data); _retime = CoreId == "dolphin"; OnTimingChanged?.Invoke(); return true;
+            case 44: if (!_shared) Log.Write($"{CoreId}: OpenGL durumunu kendi yönetiyor"); _shared = true; if (Hw is not null) Hw.KeepState = true; return true; // SET_HW_SHARED_CONTEXT
+            case 34 or 36 or 42 or 55 or 65 or 69: return cmd is 36 or 55;   // bilgi amaçlı
             case 38: *(nint*)data = _userName; return true;
             case 39: *(uint*)data = Language switch { "ja" => 1u, "fr" => 2u, "es" => 3u, "de" => 4u, "it" => 5u, "nl" => 6u, "pt" => 7u, "ru" => 9u, "zh-Hant" => 11u, "zh-Hans" => 12u, "ar" => 16u, "tr" => 18u, _ => 0u }; return true;
             case 47: *(int*)data = 3; return true;                           // ses ve görüntü açık
@@ -498,5 +508,7 @@ public unsafe interface IHwContext : IDisposable
     nint GetProc(string name);
     void Prepare(int width, int height, bool depth, bool stencil);
     void Bind();
+    /// <summary>Çekirdek kendi OpenGL durumuna dokunulmamasını istedi.</summary>
+    bool KeepState { get; set; }
     void ReadFrame(uint* dst, int w, int h, bool bottomLeft);
 }

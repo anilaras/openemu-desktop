@@ -211,7 +211,7 @@ public sealed class GameView : Panel
         if (s.System.ShortId == "wii" && s.PortTypes.Count > 1)
         {
             var ir = s.Options.FirstOrDefault(o => o.Key == GameSession.WiiPointer)?.Value; var wii = s.PortTypes.Where(t => t.Id != 0).Select(t => (Control)M.Item(t.Name, () => s.SetWiiRemote(t.Id), check: t.Id == s.WiiRemote)).ToList();
-            wii.Add(M.Sep); wii.Add(M.Item(L.T("Pointer: Mouse"), () => s.SetOption(GameSession.WiiPointer, "2"), check: ir == "2")); wii.Add(M.Item(L.T("Pointer: Right Stick"), () => s.SetOption(GameSession.WiiPointer, "1"), check: ir is "0" or "1")); yield return M.Sub(L.T("Select Wii Controller"), wii);
+            wii.Add(M.Sep); wii.Add(M.Item(L.T("Pointer: Mouse"), () => s.SetWiiPointer(true), check: ir == "2")); wii.Add(M.Item(L.T("Pointer: Right Stick"), () => s.SetWiiPointer(false), check: ir is "0" or "1")); yield return M.Sub(L.T("Select Wii Controller"), wii);
         }
         if (Modes() is { Count: > 0 } modes) { IEnumerable<Control> Values(CoreOption o) => o.Values.Select(v => M.Item(v, () => s.SetOption(o.Key, v), check: v == o.Value)); yield return M.Sub(L.T("Select Display Mode"), modes.Count == 1 ? Values(modes[0]) : modes.Select(o => (Control)M.Sub(o.Label, Values(o)))); }
         if (s.Options.Any(o => o.Values.Length > 1)) yield return M.Sub(L.T("Edit Core Options"), s.Options.Where(o => o.Values.Length > 1).Select(o => (Control)M.Sub(o.Label, o.Values.Select(v => M.Item(v, () => s.SetOption(o.Key, v), check: v == o.Value)))).Append(M.Sep).Append(M.Item(L.T("Restart required"), null, false)));

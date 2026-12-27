@@ -217,15 +217,19 @@ public sealed class IconButton : Control
 public sealed class Scanner : Surface
 {
     readonly TextBlock _title = T.Block(L.T("Game Scanner"), 11, FontWeight.Bold, C.B(0x9B9B9B)), _status = T.Block("", 11, FontWeight.Normal, C.B(0xC8C8C8)); readonly Bar _bar = new(); readonly IconButton _pause; readonly Control _fix; string _fixText = "";
+    // Büyük dosyalarda açılan ayrıntı: ad, kopyalanan miktar, kalan süre
+    readonly TextBlock _name = Line(0xC8C8C8), _amount = Line(0x9B9B9B), _left = Line(0x9B9B9B); const double Small = 58, Large = 100;
+    static TextBlock Line(uint c) { var t = T.Block("", 11, FontWeight.Normal, C.B(c)); t.TextWrapping = TextWrapping.NoWrap; t.TextTrimming = TextTrimming.CharacterEllipsis; return t; }
     public Scanner()
     {
+        Children.Add(_name); Children.Add(_amount); Children.Add(_left); Transfer.Moved += Update; ClipToBounds = true;
         Height = 58; IsVisible = false; _status.TextWrapping = TextWrapping.NoWrap; _status.TextTrimming = TextTrimming.CharacterEllipsis;
         _pause = new IconButton(c => Img.Get(Importer.Active ? Importer.Paused ? "game_scanner_continue" : "game_scanner_pause" : "game_scanner_cancel").Tint(c, 0, 0, C.B(0xC0C0C0)), L.T("Pause/Restart"), btn => _ = Button());
         _fix = new IconButton(c => T.Draw(c, _fixText + "  ›", 11, FontWeight.Bold, C.B(0x6CB6FF), new Rect(0, 0, 160, 16)), "Resolve Issues", btn => new ResolveWindow().ShowDialog(App.MainWin!));
         Children.Add(_title.At(10, 4)); Children.Add(_bar); Children.Add(_pause); Children.Add(_status); Children.Add(_fix.At(12, 35, 160, 16)); Place(Sidebar.DefaultW); SizeChanged += (_, e) => Place(e.NewSize.Width);
         Importer.Progress += Update; GameInfo.ProgressChanged += () => Dispatcher.UIThread.Post(Update); Importer.Finished += _ => { Update(); Games.ReportFailures(); };
     }
-    void Place(double w) { _bar.At(12, 24, Math.Max(10, w - 46)); _pause.At(w - 26, 20, 14, 14); _status.At(12, 35, Math.Max(10, w - 24)); InvalidateMeasure(); }
+    void Place(double w) { _bar.At(12, 24, Math.Max(10, w - 46)); _pause.At(w - 26, 20, 14, 14); _status.At(12, 35, Math.Max(10, w - 24)); _name.At(12, 50, Math.Max(10, w - 24)); _amount.At(12, 65, Math.Max(10, w - 24)); _left.At(12, 80, Math.Max(10, w - 24)); InvalidateMeasure(); }
 
     /// <summary>Duraklat/sürdür; Alt basılıyken ya da yalnızca çözülmemiş dosyalar kaldıysa içe aktarmayı iptal etmeyi sorar.</summary>
     async Task Button()
@@ -243,13 +247,17 @@ public sealed class Scanner : Surface
         // Kısa işlerde yanıp sönmesin: 1 sn sonra açılır, bitince 0,5 sn sonra kapanır.
         _delay = new DispatcherTimer { Interval = TimeSpan.FromSeconds(on ? 1 : 0.5) }; _delay.Tick += (_, _) => { _delay?.Stop(); _delay = null; Open(Wanted); }; _delay.Start();
     }
+    static string Amount(long done, long size)
+    {
+        var gb = Math.Max(done, size) >= 1L << 30; double k = gb ? 1 << 30 : 1 << 20; string N(long v) => (v / k).ToString(gb ? "0.0" : "0", System.Globalization.CultureInfo.CurrentCulture); return (size > 0 ? $"{N(Math.Min(done, size))} / {N(size)}" : N(done)) + (gb ? " GB" : " MB");
+    }
     public void Refresh() => Update();
     // Panel alttan açılır, listeyi yukarı iter (layOutSidebarViews(animated:)).
-    bool _open; Motion.Run? _slide;
-    void Open(bool on)
+    bool _open; double _full = Small; Motion.Run? _slide;
+    void Open(bool on, double full = Small)
     {
-        if (_open == on) return; _open = on; _slide?.Stop(); var from = IsVisible ? Height : 0; ClipToBounds = true; Height = from; IsVisible = true;
-        _slide = Motion.Play(App.MainWin ?? (Visual)this, 230, t => Height = Motion.Mix(from, on ? 58 : 0, t), () => IsVisible = on, Motion.InOut);
+        if (_open == on && (!on || _full == full)) return; _open = on; _full = full; _slide?.Stop(); var from = IsVisible ? Height : 0; ClipToBounds = true; Height = from; IsVisible = true;
+        _slide = Motion.Play(App.MainWin ?? (Visual)this, 230, t => Height = Motion.Mix(from, on ? full : 0, t), () => IsVisible = on, Motion.InOut);
     }
     static bool Wanted => Pinned || Importer.Active || Importer.Issues.Count > 0 || GameInfo.DownloadProgress is not null;
     public override void Render(DrawingContext c) { c.FillRectangle(C.B(0x2C2C2C), new Rect(0, 0, Bounds.Width, 1)); c.FillRectangle(C.B(0x505050), new Rect(0, 1, Bounds.Width, 1)); }
@@ -257,7 +265,11 @@ public sealed class Scanner : Surface
     {
         var db = GameInfo.DownloadProgress; var issues = Importer.Issues.Count; if (issues > 0) Open(true); else Visible_(Wanted);
         _pause.IsVisible = db is null || Importer.Active; _fix.IsVisible = issues > 0 && !Importer.Active; _status.IsVisible = !_fix.IsVisible;
-        _bar.Value = Importer.Active ? Importer.Done / (double)Math.Max(1, Importer.Total) : db ?? 1;
+        _bar.Value = Importer.Active ? Importer.Overall : db ?? 1;
+        // Büyük dosya dakikalarca sürebilir: ne yapıldığı ve ne kadar kaldığı yazılır.
+        var big = Importer.Active && Transfer.Now != Transfer.Phase.None && (Transfer.Size >= 32 << 20 || Transfer.Size == 0 && Transfer.Bytes >= 32 << 20); if (big) _name.Text = Importer.CurrentName;
+        if (big) { _amount.Text = L.T("Import " + Transfer.Now) + " " + Amount(Transfer.Bytes, Transfer.Size); ToolTip.SetTip(this, Importer.CurrentName); _left.Text = Importer.Paused ? "" : Importer.Left is { } l ? l.TotalMinutes < 1 ? L.T("Import Almost Done") : L.F("Import Minutes Left", (long)Math.Ceiling(l.TotalMinutes)) : L.T("Import Estimating"); }
+        if (_open && Importer.Active) Open(true, big || _full == Large && Transfer.Now == Transfer.Phase.None ? Large : Small); else if (_open && _full == Large) Open(true, Small);
         _status.Text = Importer.Active ? Importer.Paused ? L.T("Scanner Paused") : Importer.ScanningFolder ? L.T("Scanning Directory") : L.F("Game %ld of %ld", Math.Min(Importer.Done + 1, Importer.Total), Importer.Total) : db is not null ? L.T("Downloading Game DB") : L.T("Done");
         _fixText = L.F(issues > 1 ? "Resolve %ld Issues" : "Resolve %ld Issue", issues); _fix.InvalidateVisual(); _pause.InvalidateVisual();
     }

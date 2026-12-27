@@ -32,7 +32,7 @@ public sealed class ArchiveFile : IDisposable
                 _gz = path; Files = new[] { new Entry(Path.GetFileNameWithoutExtension(path), GzLength(path)) }; return;
             case "gz" or "tgz": // sıkıştırılmış tar: geri sarılabilmesi için önce tar açılır
                 _temp = Path.Combine(Paths.Ensure(Importer.TempDir), Guid.NewGuid().ToString("N") + ".tar");
-                using (var i = new GZipStream(File.OpenRead(path), CompressionMode.Decompress)) using (var o = File.Create(_temp)) i.CopyTo(o);
+                using (var i = new GZipStream(File.OpenRead(path), CompressionMode.Decompress)) using (var o = File.Create(_temp)) { Transfer.Begin(Transfer.Phase.Unpacking, 0); Transfer.Pump(i, o, false, Importer.Token); }
                 path = _temp; break;
         }
         try
@@ -46,7 +46,7 @@ public sealed class ArchiveFile : IDisposable
     /// <summary>Bozuk arşivde kitaplığın iç hatası yerine anlaşılır bir ileti verir.</summary>
     public static ArchiveFile Load(string path)
     {
-        try { return new ArchiveFile(path); } catch (Exception e) when (e is not UnauthorizedAccessException) { Log.Write($"arşiv {Path.GetFileName(path)}: {e.GetType().Name}: {e.Message}"); throw new InvalidDataException(L.T("Archive Damaged"), e); }
+        try { return new ArchiveFile(path); } catch (Exception e) when (e is not (UnauthorizedAccessException or OperationCanceledException) && !Transfer.IsFull(e)) { Log.Write($"arşiv {Path.GetFileName(path)}: {e.GetType().Name}: {e.Message}"); throw new InvalidDataException(L.T("Archive Damaged"), e); }
     }
     static IArchive Open(string path) => ArchiveFactory.Open(new FileInfo(path), new ReaderOptions());
     static string Clean(string p) => p.Replace('\\', '/').TrimStart('/');
@@ -55,6 +55,8 @@ public sealed class ArchiveFile : IDisposable
     /// <summary>İstenen dosyaları arşivdeki sırayla okutur; <paramref name="read"/> false dönerse durur.</summary>
     public void Each(Func<Entry, bool> want, Func<Entry, Stream, bool> read)
     {
+        // İstenen yoksa ya da hepsi okunduysa durulur: bütün (solid) arşivde bir dosyayı atlamak bile onu baştan sona açmak demektir.
+        var left = Files.Count(want); if (left == 0) return; var inner = read; read = (e, s) => inner(e, s) && --left > 0;
         if (_zip is not null) { foreach (var e in _zip.Entries.Where(e => e.Name.Length > 0)) { var x = new Entry(Clean(e.FullName), e.Length); if (!want(x)) continue; using var s = e.Open(); if (!read(x, s)) return; } return; }
         if (_gz is not null) { if (!want(Files[0])) return; using var s = new GZipStream(File.OpenRead(_gz), CompressionMode.Decompress); read(Files[0], s); return; }
         if (_other!.IsSolid || _other.Type == SharpCompress.Common.ArchiveType.SevenZip)
@@ -67,15 +69,18 @@ public sealed class ArchiveFile : IDisposable
     }
 
     /// <summary>Dosyaları klasöre çıkarır. flat: alt klasörler atılır. Klasörün dışına çıkan yollar atlanır.</summary>
-    public void Extract(string dir, Func<Entry, bool> want, bool flat)
+    /// <returns>Çıkarılan dosyaların MD5'leri; sonradan yeniden okunmasınlar.</returns>
+    public Dictionary<string, string> Extract(string dir, Func<Entry, bool> want, bool flat)
     {
+        var sums = new Dictionary<string, string>(StringComparer.Ordinal); var size = Files.Where(want).Sum(f => f.Length); Transfer.NeedSpace(Paths.Ensure(dir), size); Transfer.Begin(Transfer.Phase.Unpacking, size);
         var root = Path.GetFullPath(Paths.Ensure(dir)) + Path.DirectorySeparatorChar;
         Each(want, (e, s) =>
         {
             var dst = Path.GetFullPath(Path.Combine(root, flat ? Paths.SafeName(e.Name) : string.Join('/', e.Path.Split('/').Where(p => p.Length > 0 && p != "." && p != "..").Select(Paths.SafeName))));
             if (!dst.StartsWith(root, StringComparison.Ordinal)) return true; Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-            using var o = File.Create(dst); s.CopyTo(o); return true;
+            using var o = File.Create(dst); sums[dst] = Transfer.Pump(s, o, true, Importer.Token)!; return true;
         });
+        return sums;
     }
 
     /// <summary>Çekirdeklerin tanıdığı biçime çevirir: zip olmayan arşiv, klasör yapısı korunarak zip olur.</summary>

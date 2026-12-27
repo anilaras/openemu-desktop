@@ -153,7 +153,7 @@ public static class Games
         var text = string.Join("\n\n", list.GroupBy(f => f.Kind).OrderBy(g => g.Key).Select(g => g.Key switch
         {
             Importer.FailKind.AlreadyInLibrary => L.T("Already in library:") + string.Concat(g.Select(f => "\n• " + L.F("\"%@\" in %@", f.File, f.Detail))), Importer.FailKind.NoSystem => L.T("No valid system detected:") + string.Concat(g.Select(f => $"\n• \"{f.File}\"")),
-            Importer.FailKind.EmptyFile => Names("Contains no data:", g), Importer.FailKind.Compressed => Names("Must not be compressed:", g), Importer.FailKind.NotText => Names("Not plain text:", g), Importer.FailKind.NoPermission => Names("No permission to open:", g),
+            Importer.FailKind.NoSpace => Names("No Space", g), Importer.FailKind.EmptyFile => Names("Contains no data:", g), Importer.FailKind.Compressed => Names("Must not be compressed:", g), Importer.FailKind.NotText => Names("Not plain text:", g), Importer.FailKind.NoPermission => Names("No permission to open:", g),
             Importer.FailKind.BadCue => Names("Invalid cue sheet format:", g), Importer.FailKind.BadGdi => Names("Invalid gdi format:", g), Importer.FailKind.Ecm => Names("ECM compressed binary detected.", g) + "\n" + L.T("ECM compressed binaries cannot be imported. Please read the disc importing guide."), Importer.FailKind.MissingFiles => L.T("Missing referenced file:") + string.Concat(g.Select(f => $"\n• \"{f.File}\"\n   - " + L.F("NOT FOUND: \"%@\"", f.Detail))),
             _ => L.T("Unreadable") + string.Concat(g.Select(f => $"\n• \"{f.File}\"\n   {f.Detail}"))
         }));

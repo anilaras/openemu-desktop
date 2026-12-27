@@ -45,6 +45,8 @@ Wii, Nintendo 3DS, DOS and Amiga were added in this version (the original OpenEm
   Preferences → Controls and pick the pad in the Input menu. When a pad disconnects or its battery is low, the game pauses and tells you.
 - **More than one library:** hold Alt while OpenEmu starts to choose or create a library. The same question appears when the library's drive is not connected.
 - **Animations:** pages, covers, menus and scrolling move smoothly. Turn this off in Preferences → Appearance; it is also off when Windows is set not to show animations.
+- **Automatic covers** come from the [libretro-thumbnails](https://github.com/libretro-thumbnails) archive and are matched by file name. Games without a cover are looked up once after updating; to try again, right-click a game and choose Download Cover Art.
+- **Big files:** while a large game is being added, the panel below the sidebar shows its name, how much has been copied and the time left. You can pause or cancel it there.
 - **3DS:** only decrypted games open. The mouse is the touch screen.
 - **Wii:** the default controller is Wii Remote + Nunchuk; change it from the in-game menu. Without a gamepad the mouse is the pointer, left
   click is A and right click is B. On Linux, Dolphin needs `libusb` (most desktops have it; otherwise `sudo apt install libusb-1.0-0`).

@@ -98,3 +98,10 @@
 "Unknown" = "Inconnu";
 "Show in Finder (Linux)" = "Afficher dans le gestionnaire de fichiers";
 "Animate Interface" = "Animer les transitions et les listes";
+"Import Checking" = "Vérification";
+"Import Unpacking" = "Décompression";
+"Import Copying" = "Copie";
+"Import Estimating" = "Estimation du temps restant…";
+"Import Minutes Left" = "Environ %ld min restantes";
+"Import Almost Done" = "Moins d’une minute restante";
+"No Space" = "Espace disque insuffisant :";

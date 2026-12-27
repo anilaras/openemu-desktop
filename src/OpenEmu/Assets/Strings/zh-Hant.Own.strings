@@ -99,3 +99,10 @@
 "Show in Finder (Linux)" = "在檔案管理員中顯示";
 "Insert Cart/Disk/Tape…" = "插入卡匣/光碟/磁帶…";
 "Animate Interface" = "以動畫顯示轉場和列表";
+"Import Checking" = "正在檢查";
+"Import Unpacking" = "正在解壓縮";
+"Import Copying" = "正在拷貝";
+"Import Estimating" = "正在估算剩餘時間…";
+"Import Minutes Left" = "大約還剩 %ld 分鐘";
+"Import Almost Done" = "剩餘不到一分鐘";
+"No Space" = "磁碟空間不足：";

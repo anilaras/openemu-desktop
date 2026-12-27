@@ -18,7 +18,7 @@ static unsafe class CoreHost
 
     public static int Run(string pipe, string input)
     {
-        Quiet(); using var s = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly); s.Connect(10_000);
+        Quiet(); Prelink(); using var s = new NamedPipeClientStream(".", pipe, PipeDirection.InOut, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly); s.Connect(10_000);
         _ch = new Channel(s); Log.Sink = m => _ch.Send((byte)FromHost.Log, w => w.Write(m));
         using var map = SharedMap.Open(input, sizeof(InputBlock)); _in = (InputBlock*)map.P;
         System.Runtime.GCSettings.LatencyMode = System.Runtime.GCLatencyMode.SustainedLowLatency; // çöp toplama kareyi geciktirmesin
@@ -27,9 +27,15 @@ static unsafe class CoreHost
         while (_ch.Read() is { } m) { Queue.Enqueue(m); Wake.Set(); }
         // Boru kapandı: ya oyun kapatıldı ya da arayüz gitti. İkinci durumda döngü pil kaydını yazıp çıkar; takılı çekirdek beklenmez.
         // Olağan süreç çıkışı kullanılmaz: çekirdek iş parçacıkları (Dolphin, Azahar) DLL kapanışında kilitlenip süreci asılı bırakabiliyor.
-        _quit = true; Wake.Set(); t.Join(3000); Process.GetCurrentProcess().Kill();
+        _quit = true; Wake.Set(); t.Join(3000); End();
         return 0;
     }
+
+    // Yeni kod yüklenmeden çalışmalı: takılı bir çekirdek iş parçacığı yükleyici kilidini tutuyorsa Process.Kill da takılıyor.
+    [DllImport("kernel32.dll")] static extern int TerminateProcess(nint h, uint code);
+    [DllImport("libc", EntryPoint = "kill")] static extern int KillPid(int pid, int signal);
+    static void Prelink() { foreach (var n in OperatingSystem.IsWindows() ? new[] { nameof(TerminateProcess), nameof(GetCurrentProcess) } : new[] { nameof(KillPid) }) Marshal.Prelink(typeof(CoreHost).GetMethod(n, System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic)!); }
+    static void End() { if (OperatingSystem.IsWindows()) TerminateProcess(GetCurrentProcess(), 0); else KillPid(Environment.ProcessId, 9); }
 
     [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint m);
     [DllImport("kernel32.dll")] static extern uint SetThreadExecutionState(uint flags);
@@ -115,6 +121,7 @@ static unsafe class CoreHost
         string id = r.ReadString(), rom = r.ReadString(), saveDir = r.ReadString(), lang = r.ReadString(), state = r.ReadString(); _batteryFile = r.ReadString(); _device = r.ReadString(); _gain = r.ReadSingle(); _probe = r.ReadBoolean();
         var ports = new uint[r.ReadInt32()]; for (var i = 0; i < ports.Length; i++) ports[i] = r.ReadUInt32(); var defaults = new Dictionary<string, string>(); for (var n = r.ReadInt32(); n > 0; n--) defaults[r.ReadString()] = r.ReadString();
         _gunRight = r.ReadUInt32(); _gunPad = r.ReadBoolean(); _turbo = r.ReadBoolean() && state.Length == 0; _anyPort = r.ReadBoolean(); var list = r.ReadString(); Array.Fill(_mouseX, _in->MouseX); Array.Fill(_mouseY, _in->MouseY);
+        SdlGlContext.Newest = id == "dolphin";
         LibretroCore? core = null; Array.Clear(_keys);
         try
         {

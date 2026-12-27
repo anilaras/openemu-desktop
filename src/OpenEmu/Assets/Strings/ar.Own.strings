@@ -99,3 +99,10 @@
 "Show in Finder (Linux)" = "إظهار في مدير الملفات";
 "Insert Cart/Disk/Tape…" = "إدراج خرطوشة/قرص/شريط…";
 "Animate Interface" = "تحريك الانتقالات والقوائم";
+"Import Checking" = "جارٍ التحقق";
+"Import Unpacking" = "جارٍ فك الضغط";
+"Import Copying" = "جارٍ النسخ";
+"Import Estimating" = "جارٍ حساب الوقت المتبقي…";
+"Import Minutes Left" = "بقي حوالي %ld دقيقة";
+"Import Almost Done" = "بقي أقل من دقيقة";
+"No Space" = "لا توجد مساحة كافية على القرص:";

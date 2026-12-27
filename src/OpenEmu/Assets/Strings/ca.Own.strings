@@ -98,3 +98,10 @@
 "Unknown" = "Desconegut";
 "Show in Finder (Linux)" = "Mostra al gestor de fitxers";
 "Animate Interface" = "Anima les transicions i les llistes";
+"Import Checking" = "S’està comprovant";
+"Import Unpacking" = "S’està descomprimint";
+"Import Copying" = "S’està copiant";
+"Import Estimating" = "S’està calculant el temps restant…";
+"Import Minutes Left" = "Queden uns %ld min";
+"Import Almost Done" = "Queda menys d’un minut";
+"No Space" = "No hi ha prou espai al disc:";

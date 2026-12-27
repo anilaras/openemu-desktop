@@ -98,3 +98,10 @@
 "Unknown" = "未知";
 "Show in Finder (Linux)" = "在文件管理器中显示";
 "Animate Interface" = "以动画显示过渡和列表";
+"Import Checking" = "正在检查";
+"Import Unpacking" = "正在解压";
+"Import Copying" = "正在拷贝";
+"Import Estimating" = "正在估算剩余时间…";
+"Import Minutes Left" = "大约还剩 %ld 分钟";
+"Import Almost Done" = "剩余不到一分钟";
+"No Space" = "磁盘空间不足：";

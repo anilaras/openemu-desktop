@@ -99,3 +99,10 @@
 "Show in Finder (Linux)" = "Mostra nel gestore file";
 "Done" = "Fine";
 "Animate Interface" = "Anima transizioni ed elenchi";
+"Import Checking" = "Verifica";
+"Import Unpacking" = "Estrazione";
+"Import Copying" = "Copia";
+"Import Estimating" = "Calcolo del tempo rimanente…";
+"Import Minutes Left" = "Circa %ld min rimanenti";
+"Import Almost Done" = "Meno di un minuto rimanente";
+"No Space" = "Spazio su disco insufficiente:";

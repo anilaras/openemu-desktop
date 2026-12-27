@@ -102,7 +102,10 @@ public sealed class GameSession
     // Oyun kolu yoksa Wii işaretçisini fare yönetir.
     Dictionary<string, string> Defaults() => CoreInfo.Id == "virtualjaguar" ? new() { ["virtualjaguar_p1_numpad_to_kb"] = "numbers" }
         // Yerleşik AROS ROM'u ikiden çok sürücüyle açılmıyor; Kickstart yoksa disketler tek sürücüde değiştirilir.
-        : CoreInfo.Id == "puae" && !File.Exists(Path.Combine(Paths.Bios, "kick34005.A500")) ? new() { ["puae_floppy_multidrive"] = "disabled" } : IsWii && EmuThread.Connected.Count == 0 ? new() { [WiiPointer] = "2" } : Fit.Options;
+        : CoreInfo.Id == "puae" && !File.Exists(Path.Combine(Paths.Bios, "kick34005.A500")) ? new() { ["puae_floppy_multidrive"] = "disabled" } : IsWii ? WiiAim(EmuThread.Connected.Count == 0) : Fit.Options;
+    // Çekirdeğin varsayılanında işaretçi ekranın altına kayık başlar; farede görüş açısı da ekranla örtüşsün diye daraltılır (oyundaki el, imlecin altında durur).
+    public void SetWiiPointer(bool mouse) { var angle = mouse ? "19" : "25"; SetOption(WiiPointer, mouse ? "2" : "1"); SetOption("dolphin_ir_yaw", angle); SetOption("dolphin_ir_pitch", angle); }
+    static Dictionary<string, string> WiiAim(bool mouse) => mouse ? new() { [WiiPointer] = "2", ["dolphin_ir_yaw"] = "19", ["dolphin_ir_pitch"] = "19", ["dolphin_ir_offset"] = "14" } : new() { ["dolphin_ir_offset"] = "14" };
     public void SetWiiRemote(uint id) { WiiRemote = id; var ports = Ports(); for (var i = 0; i < ports.Length; i++) { var p = i; Send(ToHost.Port, w => { w.Write(p); w.Write(ports[p]); }); } RebindLater(); }
 
     void Send(ToHost t, Action<BinaryWriter>? body = null) => _ch?.Send((byte)t, body);

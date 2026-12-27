@@ -22,7 +22,10 @@ public sealed unsafe class SdlGlContext : IHwContext
     delegate* unmanaged<uint, uint> _check;
     delegate* unmanaged<int, int, int, int, uint, uint, void*, void> _readPixels;
     delegate* unmanaged<uint, int, void> _pixelStore;
+    delegate* unmanaged<uint, int*, void> _getInt; delegate* unmanaged<uint, uint, void> _bindBuf;
 
+    /// <summary>Bağlam, istenen değil ekran kartının verdiği en yeni sürümle açılsın.</summary>
+    public static bool Newest;
     public static IHwContext? Create(bool core, int major, int minor)
     {
         try { return new SdlGlContext(core, major, minor); }
@@ -34,15 +37,16 @@ public sealed unsafe class SdlGlContext : IHwContext
         if (!SDL_InitSubSystem(SDL_InitFlags.SDL_INIT_VIDEO)) throw new InvalidOperationException(SDL_GetError());
         SDL_GL_ResetAttributes();
         SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_PROFILE_MASK, core ? 1 : 2);
-        if (core)
+        // Çekirdeğin istediği sürüm alt sınırdır; Newest işaretliyse önce en yenisi denenir.
+        var tries = new List<(int, int)>(); if (core && Newest) tries.AddRange(new[] { (4, 6), (4, 5), (4, 3), (4, 1) }); tries.Add(core ? (Math.Max(3, major), major < 3 ? 3 : minor) : (0, 0)); var error = "";
+        foreach (var (a, b) in tries)
         {
-            SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MAJOR_VERSION, Math.Max(3, major));
-            SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MINOR_VERSION, major < 3 ? 3 : minor);
+            if (a > 0) { SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MAJOR_VERSION, a); SDL_GL_SetAttribute(SDL_GLAttr.SDL_GL_CONTEXT_MINOR_VERSION, b); }
+            _win = SDL_CreateWindow("OpenEmu GL", 64, 64, SDL_WindowFlags.SDL_WINDOW_OPENGL | SDL_WindowFlags.SDL_WINDOW_HIDDEN); if (_win == null) { error = SDL_GetError() ?? ""; continue; }
+            _ctx = SDL_GL_CreateContext(_win); if (_ctx != null) break; error = SDL_GetError() ?? ""; SDL_DestroyWindow(_win); _win = null;
         }
-        _win = SDL_CreateWindow("OpenEmu GL", 64, 64, SDL_WindowFlags.SDL_WINDOW_OPENGL | SDL_WindowFlags.SDL_WINDOW_HIDDEN);
-        if (_win == null) throw new InvalidOperationException(SDL_GetError());
-        _ctx = SDL_GL_CreateContext(_win);
-        if (_ctx == null) { var e = SDL_GetError(); SDL_DestroyWindow(_win); throw new InvalidOperationException(e); }
+        if (_ctx == null) throw new InvalidOperationException(error);
+        var str = (delegate* unmanaged<uint, byte*>)GetProc("glGetString"); if (str != null) Log.Write($"OpenGL {System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)str(0x1F02))} — {System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)str(0x1F01))}");
         SDL_GL_SetSwapInterval(0);
 
         _genFb = (delegate* unmanaged<int, uint*, void>)Need("glGenFramebuffers"); _delFb = (delegate* unmanaged<int, uint*, void>)Need("glDeleteFramebuffers");
@@ -57,7 +61,7 @@ public sealed unsafe class SdlGlContext : IHwContext
         _rbStorage = (delegate* unmanaged<uint, uint, int, int, void>)Need("glRenderbufferStorage");
         _check = (delegate* unmanaged<uint, uint>)Need("glCheckFramebufferStatus");
         _readPixels = (delegate* unmanaged<int, int, int, int, uint, uint, void*, void>)Need("glReadPixels");
-        _pixelStore = (delegate* unmanaged<uint, int, void>)Need("glPixelStorei");
+        _pixelStore = (delegate* unmanaged<uint, int, void>)Need("glPixelStorei"); _getInt = (delegate* unmanaged<uint, int*, void>)Need("glGetIntegerv"); _bindBuf = (delegate* unmanaged<uint, uint, void>)Need("glBindBuffer");
     }
 
     nint Need(string n) => GetProc(n) is var p && p != 0 ? p : throw new InvalidOperationException($"{n} yok");
@@ -89,9 +93,22 @@ public sealed unsafe class SdlGlContext : IHwContext
         if (st != 0x8CD5) throw new InvalidOperationException($"FBO 0x{st:X}");
     }
 
-    public void Bind() { SDL_GL_MakeCurrent(_win, _ctx); _bindFb(0x8D40, _fbo); }
+    /// <summary>
+    /// SET_HW_SHARED_CONTEXT: çekirdek (Dolphin) OpenGL durumunu kendi izler ve değişmediğine güvenir. Bizim bağladığımız çizim hedefi
+    /// karenin ilk nesnelerini (gökyüzü, uzak binalar) yutuyordu; bu yüzden hiçbir şey bağlanmaz, okurken değişen her şey geri konur.
+    /// </summary>
+    public bool KeepState { get; set; }
+    public void Bind() { SDL_GL_MakeCurrent(_win, _ctx); if (!KeepState) _bindFb(0x8D40, _fbo); }
 
     public void ReadFrame(uint* dst, int w, int h, bool bottomLeft)
+    {
+        if (!KeepState) { Read(dst, w, h, bottomLeft); return; }
+        int read, pack, align, row, skipX, skipY; _getInt(0x8CAA, &read); _getInt(0x88ED, &pack); _getInt(0x0D05, &align); _getInt(0x0D02, &row); _getInt(0x0D04, &skipX); _getInt(0x0D03, &skipY); // READ_FRAMEBUFFER, PIXEL_PACK_BUFFER ve PACK_*
+        if (pack != 0) _bindBuf(0x88EB, 0); _pixelStore(0x0D04, 0); _pixelStore(0x0D03, 0);
+        Read(dst, w, h, bottomLeft);
+        _bindFb(0x8CA8, (uint)read); if (pack != 0) _bindBuf(0x88EB, (uint)pack); _pixelStore(0x0D05, align); _pixelStore(0x0D02, row); _pixelStore(0x0D04, skipX); _pixelStore(0x0D03, skipY);
+    }
+    void Read(uint* dst, int w, int h, bool bottomLeft)
     {
         _bindFb(0x8CA8, _fbo); // READ_FRAMEBUFFER
         _pixelStore(0x0D05, 4); _pixelStore(0x0D02, 0);

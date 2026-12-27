@@ -45,6 +45,8 @@ Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yo
   Girdi menüsünden kolu seç. Kol koparsa ya da pili azalırsa oyun durur ve haber verir.
 - **Birden çok kitaplık:** OpenEmu açılırken Alt'a basılı tutarsan kitaplık seçebilir ya da yenisini oluşturabilirsin. Kitaplığın sürücüsü takılı değilse de aynı soru çıkar.
 - **Hareketler:** sayfalar, kapaklar, menüler ve kaydırma yumuşak ilerler. Tercihler → Görünüm'den kapatılabilir; Windows'ta animasyonlar kapalıysa kendiliğinden kapanır.
+- **Otomatik kapaklar** [libretro-thumbnails](https://github.com/libretro-thumbnails) arşivinden gelir ve dosya adına göre eşleştirilir. Kapağı olmayan oyunlar güncellemeden sonra bir kez aranır; yeniden denemek için oyuna sağ tıklayıp Kapak resmini indir'i seç.
+- **Büyük dosyalar:** büyük bir oyun eklenirken kenar çubuğunun altındaki panelde adı, ne kadarının kopyalandığı ve kalan süre yazar. Oradan duraklatabilir ya da vazgeçebilirsin.
 - **3DS:** yalnızca şifresi çözülmüş oyunlar açılır. Dokunmatik ekran faredir.
 - **Wii:** varsayılan kumanda Wii Remote + Nunchuk; oyun menüsünden değiştirilir. Oyun kolu yoksa işaretçi faredir, sol tık A, sağ tık B.
   Linux'ta Dolphin `libusb` ister (çoğu masaüstünde kuruludur; yoksa `sudo apt install libusb-1.0-0`).

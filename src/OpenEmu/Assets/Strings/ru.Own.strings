@@ -99,3 +99,10 @@
 "Show in Finder (Linux)" = "Показать в файловом менеджере";
 "Insert Cart/Disk/Tape…" = "Вставить картридж/диск/кассету…";
 "Animate Interface" = "Анимировать переходы и списки";
+"Import Checking" = "Проверка";
+"Import Unpacking" = "Распаковка";
+"Import Copying" = "Копирование";
+"Import Estimating" = "Оценка оставшегося времени…";
+"Import Minutes Left" = "Осталось около %ld мин";
+"Import Almost Done" = "Осталось меньше минуты";
+"No Space" = "Недостаточно места на диске:";

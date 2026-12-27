@@ -100,3 +100,10 @@
 "Reinstall" = "Bijwerken";
 "Unreadable" = "Onverwachte fout:";
 "Animate Interface" = "Overgangen en lijsten animeren";
+"Import Checking" = "Controleren";
+"Import Unpacking" = "Uitpakken";
+"Import Copying" = "Kopiëren";
+"Import Estimating" = "Resterende tijd berekenen…";
+"Import Minutes Left" = "Nog ongeveer %ld min";
+"Import Almost Done" = "Nog minder dan een minuut";
+"No Space" = "Onvoldoende schijfruimte:";

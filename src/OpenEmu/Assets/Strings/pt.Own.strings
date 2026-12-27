@@ -99,3 +99,10 @@
 "Show in Finder (Linux)" = "Mostrar no gerenciador de arquivos";
 "Unreadable" = "Erro inesperado:";
 "Animate Interface" = "Animar transições e listas";
+"Import Checking" = "Verificando";
+"Import Unpacking" = "Descompactando";
+"Import Copying" = "Copiando";
+"Import Estimating" = "Calculando o tempo restante…";
+"Import Minutes Left" = "Cerca de %ld min restantes";
+"Import Almost Done" = "Menos de um minuto restante";
+"No Space" = "Espaço em disco insuficiente:";

@@ -91,6 +91,18 @@ static class Dev
             case "fpsend": _fpsEnd?.Invoke(); _fpsEnd = null; break;
             case "wheel": { var wv = w.Library_.DevGrid; for (var wi = 0; wi < int.Parse(A(2)); wi++) { wv.RaiseEvent(new Avalonia.Input.PointerWheelEventArgs(wv, new Avalonia.Input.Pointer(9, Avalonia.Input.PointerType.Mouse, true), w, new Point(500, 300), 0, new Avalonia.Input.PointerPointProperties(), Avalonia.Input.KeyModifiers.None, new Vector(0, double.Parse(A(1), CultureInfo.InvariantCulture))) { RoutedEvent = Avalonia.Input.InputElement.PointerWheelChangedEvent }); await Task.Delay(60); } break; }
             case "offset": Log.Write($"TEST kaydırma={w.Library_.DevGrid.DevOffset:0.0}"); break;
+            case "imp": Importer.Import(Rest(1).Split('|')); break; // beklemez
+            case "impinfo": Log.Write($"TEST aktarım: etkin={Importer.Active} {Importer.Done}/{Importer.Total} {Importer.CurrentName} {Transfer.Now} {Transfer.Bytes >> 20}/{Transfer.Size >> 20} MB toplam=%{Importer.Overall * 100:0} kalan={Importer.Left?.TotalSeconds:0}"); break;
+            case "imppause": Importer.Paused = A(1) == "1"; break; case "impcancel": Importer.Cancel(); break; case "impwait": while (Importer.Active) await Task.Delay(50); break;
+            case "fill": await GameInfo.FillMissing(); break;
+            case "covertest": // covertest <sistem> <ad>|<ad>…: hangi kapakla eşleşiyor
+                foreach (var cn in Rest(2).Split('|')) try { var ch = await BoxArt.Find(A(1), new[] { cn }); Log.Write($"TEST kapak {A(1)} | {cn} → {(ch is { } cc ? $"{cc.Name} ({cc.Image.Length >> 10} KB)" : "yok")}"); } catch (Exception ce) { Log.Write($"TEST kapak {cn}: {ce.Message}"); } break;
+            case "hitch": // hitch <ms>: bu süre boyunca oyunun donduğu anlar
+                {
+                    var hs = Games.Current!; var hw = System.Diagnostics.Stopwatch.StartNew(); var (hf, ht) = (hs.FrameCounter, 0.0); var gaps = new List<double>(); var f0 = hf; var len = int.Parse(A(1));
+                    await Task.Run(() => { while (hw.ElapsedMilliseconds < len) { Thread.Sleep(1); var n = hs.FrameCounter; if (n == hf) continue; var tn = hw.Elapsed.TotalMilliseconds; gaps.Add(tn - ht); (hf, ht) = (n, tn); } });
+                    Log.Write($"TEST takılma: {(hf - f0) * 1000.0 / len:0.0} kare/sn, 40 ms üstü {gaps.Count(g => g > 40)}, 100 ms üstü {gaps.Count(g => g > 100)}, en uzun {gaps.DefaultIfEmpty().Max():0} ms, toplam kayıp {gaps.Where(g => g > 40).Sum(g => g - 17):0} ms {hs.AudioInfo}"); break;
+                }
             case "filters": { var ft = System.Diagnostics.Stopwatch.StartNew(); Log.Write($"TEST filtreler ({Filters.Names.Length}): " + string.Join(", ", Filters.Names.Select(n => n + (Filters.Available(n) ? "" : "=HATA"))) + $" {ft.ElapsedMilliseconds} ms"); break; }
             case "filterset": // filterset <klasör>: her filtreyle birer görüntü
                 foreach (var fn in Filters.Names) { Settings.Shader = fn; await Task.Delay(250); if (await Games.CurrentView!.Screen.Capture() is { } fp) File.WriteAllBytes(Path.Combine(Rest(1), fn + ".png"), fp); else Log.Write($"TEST {fn}: yakalanamadı"); }
