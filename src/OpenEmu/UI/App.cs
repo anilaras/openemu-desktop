@@ -37,7 +37,7 @@ public sealed class App : Application
         // Kenar çubuğunda görünmeyen kaydırma çubuğu satırın sağ ucuna yapılan tıklamayı yutmasın; tutmak için önce kaydırmak yeter.
         Styles.Add(new Style(x => x.OfType<ScrollViewer>().Class("rows").Template().OfType<Avalonia.Controls.Primitives.ScrollBar>()) { Setters = { new Setter(Avalonia.Input.InputElement.IsHitTestVisibleProperty, false) } });
         Styles.Add(new Style(x => x.OfType<ScrollViewer>().Class("rows").Class("scrolling").Template().OfType<Avalonia.Controls.Primitives.ScrollBar>()) { Setters = { new Setter(Avalonia.Input.InputElement.IsHitTestVisibleProperty, true) } });
-        var hide = new System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, Avalonia.Threading.DispatcherTimer>();
+        Motion.Hook(); var hide = new System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, Avalonia.Threading.DispatcherTimer>();
         ScrollViewer.ScrollChangedEvent.AddClassHandler<ScrollViewer>((s, e) =>
         {
             if (e.OffsetDelta == default) return; if (!hide.TryGetValue(s, out var t)) { t = new() { Interval = TimeSpan.FromSeconds(0.9) }; var tm = t; t.Tick += (_, _) => { tm.Stop(); s.Classes.Remove("scrolling"); }; hide.Add(s, t); }

@@ -322,6 +322,7 @@ public static partial class L
         ["Cleaned"] = ("Done. Items affected: %ld", "Tamam. Etkilenen öğe: %ld"),
         ["Unreadable"] = ("Unexpected error:", "Beklenmeyen hata:"),
         ["Adaptive Sync"] = ("Enable adaptive sync for supported displays (full screen)", "Destekleyen ekranlarda uyarlanır yenilemeyi aç (tam ekran)"),
+        ["Animate Interface"] = ("Animate transitions and lists", "Geçişleri ve listeleri canlandır"),
         ["Library Not Found"] = ("The library at “%@” was not found. If it is on another drive, connect the drive and choose the library again.", "“%@” konumundaki kütüphane bulunamadı. Başka bir sürücüdeyse sürücüyü takıp kütüphaneyi yeniden seç."),
         ["Archive Damaged"] = ("The archive is damaged or its format is not supported.", "Arşiv bozuk ya da biçimi desteklenmiyor."),
         ["Name"] = ("Name", "Ad"),

@@ -183,7 +183,7 @@ public sealed class GameList : DockPanel
         {
             if (_pressed is { } p && !_drag && !e.Cmd() && (e.KeyModifiers & KeyModifiers.Shift) == 0 && _l.Selection.Count > 1 && Row(p) is var i and >= 0) Pick(i, false, false); _pressed = null;
         }
-        public void Reveal(int i) { if (i < 0) return; var y = _l._scroll.Offset.Y; var r = i * RowH; if (r < y) y = r; else if (r + RowH > y + _l._scroll.Viewport.Height) y = r + RowH - _l._scroll.Viewport.Height; _l._scroll.Offset = new Vector(_l._scroll.Offset.X, y); }
+        public void Reveal(int i) { if (i < 0) return; var y = _l._scroll.Offset.Y; var r = i * RowH; if (r < y) y = r; else if (r + RowH > y + _l._scroll.Viewport.Height) y = r + RowH - _l._scroll.Viewport.Height; Motion.ScrollTo(_l._scroll, y); }
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.Source is TextBox || _l._games.Count == 0) return; var cur = Anchor is null ? -1 : _l._games.IndexOf(Anchor); int n; e.Handled = true; var page = Math.Max(1, (int)(_l._scroll.Viewport.Height / RowH) - 1);

@@ -29,7 +29,7 @@ public sealed class SetupAssistant : Panel
 
     internal void Go(int step)
     {
-        _step = step; if (step > 3) { _done(); return; }
+        var back = step < _step; _step = step; if (step > 3) { _done(); return; }
         if (step == 3 && !_requested) { _requested = true; _ = CoreStore.InstallMany(_cores.Where(c => c.Check.On && !c.Core.Installed).Select(c => c.Core).ToList()); foreach (var c in _cores.Where(c => c.Check.On)) c.Check.IsEnabled = false; }
         if (step != 3) _requested = false;
         var c0 = new Canvas(); void Text(string s, double y, double size, FontWeight w) => c0.Children.Add(T.Block(s, size, w, Dk.B(0xEDEDED)).At(37, y, 430));
@@ -49,7 +49,7 @@ public sealed class SetupAssistant : Panel
                 Text(O("Let’s Go!"), 40, 13, FontWeight.Bold); Text(O("Great! You are all setup now and ready to get gaming!\n\nRemember you can change both your keyboard and gamepad controls for yourself and other players via the Preferences at any time."), 64, 13, FontWeight.Normal); Text(O("Click the ‘Go’ button to begin your adventure."), 160, 13, FontWeight.Normal); break;
         }
         c0.Children.Add(new MacButton(O(step == 3 ? "Go" : "Next"), () => Go(step + 1), true).At(378, 291, 103)); if (step > 1) c0.Children.Add(new MacButton(O("Back"), () => Go(step - 1)).At(24, 291, 103));
-        _stage.Children.Clear(); _stage.Children.Add(new Border { Background = Dk.B(0x262626, 0.94), BorderBrush = Dk.B(0xFFFFFF, 0.14), BorderThickness = new(1), CornerRadius = new(8), Child = c0, BoxShadow = BoxShadows.Parse("0 8 30 0 #90000000") }); _stage.Opacity = 1;
+        Motion.Swap(_stage, new Border { Background = Dk.B(0x262626, 0.94), BorderBrush = Dk.B(0xFFFFFF, 0.14), BorderThickness = new(1), CornerRadius = new(8), Child = c0, BoxShadow = BoxShadows.Parse("0 8 30 0 #90000000") }, back ? -40 : 40, 320); _stage.ClipToBounds = false; _stage.Opacity = 1;
     }
 
     /// <summary>Logolu, yavaşça akan yıldızlı zemin.</summary>

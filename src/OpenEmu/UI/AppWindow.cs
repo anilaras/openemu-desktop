@@ -13,11 +13,11 @@ namespace OpenEmu.UI;
 /// <summary>Trafik ışıkları: kapat, küçült, büyüt.</summary>
 public sealed class TrafficLights : Control
 {
-    readonly Window _w; readonly bool _min, _max; bool _over; int _down = -1;
+    readonly Window _w; readonly bool _min, _max; bool _over; int _down = -1; readonly Ease _glyph;
     public Action? Zoom;
     public TrafficLights(Window w, bool min = true, bool max = true)
     {
-        _w = w; _min = min; _max = max; Width = 60; Height = 20; AutomationProperties.SetName(this, "Window controls");
+        _glyph = new(this, 120); _w = w; _min = min; _max = max; Width = 60; Height = 20; AutomationProperties.SetName(this, "Window controls");
         w.PropertyChanged += (_, e) => { if (e.Property == WindowBase.IsActiveProperty) InvalidateVisual(); };
     }
     static double X(int i) => 9 + i * 20;
@@ -32,11 +32,11 @@ public sealed class TrafficLights : Control
             var p = new Point(X(i), 10); var active = On(i) && (_w.IsActive || _over);
             c.DrawEllipse(active ? Dk.B(col[i]) : C.B(0x5C5C5C), new Pen(C.B(0, 0.18), 0.8), p, 5.8, 5.8);
             if (_down == i) c.DrawEllipse(C.B(0, 0.25), null, p, 6, 6);
-            if (_over && On(i)) using (c.PushTransform(Matrix.CreateTranslation(p.X, p.Y))) c.DrawGeometry(null, new Pen(C.B(0, 0.6), 1.2), Geometry.Parse(glyph[i]));
+            if (_glyph.V > 0 && On(i)) using (c.PushOpacity(_glyph.V)) using (c.PushTransform(Matrix.CreateTranslation(p.X, p.Y))) c.DrawGeometry(null, new Pen(C.B(0, 0.6), 1.2), Geometry.Parse(glyph[i]));
         }
     }
-    protected override void OnPointerEntered(PointerEventArgs e) { _over = true; InvalidateVisual(); }
-    protected override void OnPointerExited(PointerEventArgs e) { _over = false; InvalidateVisual(); }
+    protected override void OnPointerEntered(PointerEventArgs e) { _over = true; _glyph.To(1); InvalidateVisual(); }
+    protected override void OnPointerExited(PointerEventArgs e) { _over = false; _glyph.To(0); InvalidateVisual(); }
     protected override void OnPointerPressed(PointerPressedEventArgs e) { _down = Hit(e.GetPosition(this)); if (_down >= 0) { e.Handled = true; InvalidateVisual(); } }
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
@@ -72,7 +72,7 @@ public class AppWindow : Window
             _root.CornerRadius = new(6); _root.Background = C.WindowBg;
             _root.BorderBrush = C.B(0x5A5A5A); _root.BorderThickness = new(0.5);
         }
-        base.Content = _root; if (!Native) Opened += (_, _) => Xdnd.Attach(this);
+        base.Content = _root; Opened += (_, _) => { if (Body is { } b) Motion.Appear(b, this is Alert ? 150 : 200, scale: this is Alert ? 0.97 : 1); }; if (!Native) Opened += (_, _) => Xdnd.Attach(this);
         PropertyChanged += (_, e) =>
         {
             if (e.Property == WindowStateProperty || e.Property == OffScreenMarginProperty)

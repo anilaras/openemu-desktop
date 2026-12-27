@@ -29,6 +29,37 @@ public sealed class TileGrid : Surface
     object? _anchor; Point? _pressed; Rect? _band; HashSet<object>? _bandBase; bool _dragging; string _typed = ""; DateTime _typedAt; int? _ratingHover; object? _ratingKey;
     readonly DispatcherTimer _spin; int _spinStep;
 
+    // ---- Hareket: yalnızca görünen öğeler için tutulur, hepsi durunca kare istenmez ----
+    sealed class Fx
+    {
+        public Vector Slide; public long SlideAt, BornAt, ImgAt, PopAt; public Avalonia.Media.Imaging.Bitmap? Bmp; public bool Waited; public long Seen; public double Hover, Sel, Press;
+    }
+    sealed record Ghost(Tile T, Rect Cell, long At, bool Launch);
+    readonly Dictionary<object, Fx> _fx = new(ReferenceEqualityComparer.Instance); readonly List<Ghost> _ghosts = new(); Dictionary<object, Rect> _drawn = new(ReferenceEqualityComparer.Instance);
+    object? _hot; bool _more, _asked, _smooth; long _frame, _lastDraw; int _drawnCols;
+    static double Part(long at, long now, double ms) => at == 0 ? 1 : Math.Clamp((now - at) / ms, 0, 1);
+    /// <summary>v'yi hedefe yaklaştırır; varmadıysa yeni kare ister.</summary>
+    double Toward(double v, double to, double dt, double ms) { if (!Motion.On || Math.Abs(to - v) < 0.01) return to; _more = true; return v + (to - v) * (1 - Math.Exp(-dt / ms)); }
+    void AskFrame() { if (_asked || TopLevel.GetTopLevel(this) is not { } top) return; _asked = true; top.RequestAnimationFrame(_ => { _asked = false; InvalidateVisual(); }); }
+
+    /// <summary>Yerleşim değişti: kalanlar eski yerlerinden kayar, yeniler büyüyerek gelir, gidenler sönerek kaybolur.</summary>
+    void Rearranged()
+    {
+        if (!_smooth || !Motion.On || _drawn.Count == 0) { _smooth = false; return; } _smooth = false; var now = Motion.Now; double top = _host.Offset.Y - 200, bottom = top + _host.Viewport.Height + 400; var here = new HashSet<object>(ReferenceEqualityComparer.Instance);
+        foreach (var (y, s, n, _) in _rows)
+            for (var i = 0; i < n; i++)
+            {
+                var t = _flat[s + i]; here.Add(t.Key); var cell = Cell(y, i); if (_drawn.TryGetValue(t.Key, out var was))
+                {
+                    var d = new Vector(was.X + (was.Width - cell.Width) / 2 - cell.X, was.Y - cell.Y); if (Math.Abs(d.X) + Math.Abs(d.Y) < 1.5) continue; var f = FxOf(t.Key); f.Slide = d; f.SlideAt = now;
+                }
+                else if (y + cell.Height > top && y < bottom && !_fx.ContainsKey(t.Key)) FxOf(t.Key).BornAt = now;
+            }
+        foreach (var (k, r) in _drawn) if (!here.Contains(k) && _last.TryGetValue(k, out var gone)) _ghosts.Add(new(gone, r, now, false));
+    }
+    Dictionary<object, Tile> _last = new(ReferenceEqualityComparer.Instance);
+    Fx FxOf(object k) { if (!_fx.TryGetValue(k, out var f)) _fx[k] = f = new(); return f; }
+
     public event Action? SelectionChanged; public event Action<object>? Activated; public event Action<object, int>? Rated; public event Action<object, string>? Renamed;
     public event Action? DeleteRequested; public Func<IReadOnlyList<object>, IEnumerable<Control>>? Menu;
     public Func<IReadOnlyList<object>, PointerEventArgs, Task>? BeginDrag;
@@ -54,9 +85,10 @@ public sealed class TileGrid : Surface
 
     public double Zoom { get => _zoom; set { if (_zoom == value) return; _zoom = value; EndRename(false); InvalidateMeasure(); InvalidateVisual(); } }
 
-    public void SetItems(IEnumerable<TileGroup> groups)
+    /// <param name="animate">Aynı içerik yenileniyorsa (ekleme, silme, arama) öğeler yeni yerlerine kayar.</param>
+    public void SetItems(IEnumerable<TileGroup> groups, bool animate = false)
     {
-        EndRename(false); _groups = groups.Where(g => g.Items.Count > 0).ToList(); _flat.Clear(); foreach (var g in _groups) _flat.AddRange(g.Items);
+        EndRename(false); _smooth = animate; if (animate) _last = _flat.Where(t => _drawn.ContainsKey(t.Key)).DistinctBy(t => t.Key, ReferenceEqualityComparer.Instance).ToDictionary(t => t.Key, ReferenceEqualityComparer.Instance); else { _fx.Clear(); _ghosts.Clear(); _drawn.Clear(); } _groups = groups.Where(g => g.Items.Count > 0).ToList(); _flat.Clear(); foreach (var g in _groups) _flat.AddRange(g.Items);
         var keys = _flat.Select(t => t.Key).ToHashSet(ReferenceEqualityComparer.Instance);
         if (Selection.RemoveWhere(k => !keys.Contains(k)) > 0) SelectionChanged?.Invoke();
         if (_flat.Any(t => t.Busy)) _spin.Start(); else _spin.Stop();
@@ -66,7 +98,8 @@ public sealed class TileGrid : Surface
     protected override Size MeasureOverride(Size a)
     {
         base.MeasureOverride(a);
-        var w = double.IsInfinity(a.Width) ? 644 : a.Width; Arrange_(w); return new Size(w, _height);
+        // Pencere ya da kapak boyu değişince sütun sayısı değiştiyse kapaklar yeni yerlerine kayar.
+        var w = double.IsInfinity(a.Width) ? 644 : a.Width; Arrange_(w); if (_cols != _drawnCols && _drawnCols > 0) _smooth = true; Rearranged(); return new Size(w, _height);
     }
 
     void Arrange_(double w)
@@ -95,13 +128,19 @@ public sealed class TileGrid : Surface
 
     public override void Render(DrawingContext c)
     {
-        base.Render(c);
+        base.Render(c); var now = Motion.Now; var dt = Math.Clamp(now - _lastDraw, 1, 40); _lastDraw = now; _more = false; _frame++; _drawn.Clear(); _drawnCols = _cols;
         var top = _host.Offset.Y; var bottom = top + _host.Viewport.Height; var active = IsFocused || IsKeyboardFocusWithin;
         foreach (var (y, start, count, _) in _rows)
         {
             if (y + BoxH * _zoom + Below < top || y > bottom) continue;
-            for (var i = 0; i < count; i++) DrawTile(c, _flat[start + i], Cell(y, i), active);
+            for (var i = 0; i < count; i++) DrawTile(c, _flat[start + i], Cell(y, i), active, now, dt);
         }
+        for (var i = _ghosts.Count - 1; i >= 0; i--)
+        {
+            var g = _ghosts[i]; var t = Part(g.At, now, g.Launch ? 340 : 190); if (t >= 1) { _ghosts.RemoveAt(i); continue; } _more = true; t = Motion.Out(t); var r = ImageRect(g.Cell, g.T);
+            using (c.PushOpacity((1 - t) * (g.Launch ? 0.75 : 1))) using (Zoom_(c, r.Center, g.Launch ? 1 + t * 0.45 : 1 - t * 0.16)) DrawImage(c, g.T, r, Thumbs.Get(g.T.Image));
+        }
+        if (_fx.Count > 300) foreach (var k in _fx.Where(p => p.Value.Seen < _frame - 1).Select(p => p.Key).ToList()) _fx.Remove(k);
         for (var i = 0; i < _heads.Count; i++)
         {
             // Üstteki grup başlığı kaydırırken yapışkan kalır.
@@ -109,7 +148,11 @@ public sealed class TileGrid : Surface
             DrawHeader(c, _heads[i].G, Math.Max(y, Math.Min(top, end - HeaderH)));
         }
         if (_band is { } b) c.DrawRectangle(C.B(0xFFFFFF, 0.12), new Pen(C.B(0xFFFFFF, 0.5)), b);
+        if (_more) AskFrame();
     }
+    static DrawingContext.PushedState Zoom_(DrawingContext c, Point p, double k) => c.PushTransform(Matrix.CreateTranslation(-p.X, -p.Y) * Matrix.CreateScale(k, k) * Matrix.CreateTranslation(p.X, p.Y));
+    /// <summary>Oyun başlarken kapağı büyüyerek dağılır.</summary>
+    void Launch(int i) { if (Motion.On) { _ghosts.Add(new(_flat[i], CellOf(i), Motion.Now, true)); InvalidateVisual(); } Activated?.Invoke(_flat[i].Key); }
 
     static readonly IBrush HeadBrush = C.V(0x3A3A3A, 0x2B2B2B);
     void DrawHeader(DrawingContext c, TileGroup g, double y)
@@ -120,17 +163,51 @@ public sealed class TileGrid : Surface
     }
 
     static readonly BoxShadows Shadow = BoxShadows.Parse("0 2 4 0 #90000000");
-    void DrawTile(DrawingContext c, Tile t, Rect cell, bool active)
+    static readonly BoxShadows Lifted = BoxShadows.Parse("0 6 14 0 #A0000000");
+    void DrawTile(DrawingContext c, Tile t, Rect cell, bool active, long now, double dt)
     {
-        var r = ImageRect(cell, t); var sel = Selection.Contains(t.Key); var bmp = Thumbs.Get(t.Image);
-        if (ReferenceEquals(_drop, t.Key)) c.DrawRectangle(C.B(0x3E80DE, 0.35), new Pen(C.Accent, 4), r.Inflate(4), 3, 3);
-        else if (sel) c.DrawRectangle(null, new Pen(active ? Dk.B(0x5293EC) : Dk.B(0xA6A6A6), 4), r.Inflate(4), 3, 3);
+        var fx = FxOf(t.Key); var sel = Selection.Contains(t.Key); var bmp = Thumbs.Get(t.Image); var fresh = fx.Seen < _frame - 1; fx.Seen = _frame;
+        fx.Hover = Toward(fx.Hover, ReferenceEquals(_hot, t.Key) && _band is null ? 1 : 0, dt, 60); fx.Press = Toward(fx.Press, _pressed is not null && _band is null && ReferenceEquals(_anchor, t.Key) ? 1 : 0, dt, 35); fx.Sel = fresh ? sel ? 1 : 0 : Toward(fx.Sel, sel ? 1 : 0, dt, 45);
+        // Kapak sonradan yüklenirse belirir; ekrandayken değişirse Mac'teki gibi küçükten büyüyüp yerine oturur (OE_displayOnDropEntered).
+        if (bmp is null) { fx.Waited = true; if (fx.Bmp is not null && fresh) fx.Bmp = null; } else if (!ReferenceEquals(bmp, fx.Bmp)) { if (Motion.On && fx.Bmp is not null && !fresh) fx.PopAt = now; else if (Motion.On && fx.Waited) fx.ImgAt = now; fx.Bmp = bmp; fx.Waited = false; }
+        if (Part(fx.SlideAt, now, 280) is var s0 and < 1) { cell = cell.Translate(fx.Slide * (1 - Motion.Out(s0))); _more = true; } _drawn[t.Key] = cell;
+        double alpha = 1, zoom = 1 + fx.Hover * 0.03 - fx.Press * 0.035; if (Part(fx.BornAt, now, 260) is var b0 and < 1) { alpha = Motion.Out(b0); zoom *= 0.82 + 0.18 * alpha; _more = true; }
+        var r = ImageRect(cell, t); using var fade = c.PushOpacity(alpha);
+        using (Zoom_(c, r.Center, zoom))
+        {
+            if (ReferenceEquals(_drop, t.Key)) c.DrawRectangle(C.B(0x3E80DE, 0.35), new Pen(C.Accent, 4), r.Inflate(4), 3, 3);
+            else if (fx.Sel > 0) using (c.PushOpacity(fx.Sel)) c.DrawRectangle(null, new Pen(active ? Dk.B(0x5293EC) : Dk.B(0xA6A6A6), 4), r.Inflate(4), 3, 3);
+            if (fx.Hover > 0) using (c.PushOpacity(fx.Hover)) c.DrawRectangle(Dk.B(0x1A1A1A), null, new RoundedRect(r), Lifted);
+            double img = Part(fx.ImgAt, now, 220), pop = Part(fx.PopAt, now, 430); if (img < 1 || pop < 1) _more = true;
+            if (img < 1) { DrawImage(c, t, r, null); using (c.PushOpacity(Motion.Out(img))) DrawImage(c, t, r, bmp); }
+            else if (pop < 1)
+            {
+                // Mac'teki anahtar kareler: 4/13 bekleme, 9/13'te %105, sonra %100.
+                double k = pop < 4 / 13.0 ? 0.55 : pop < 9 / 13.0 ? Motion.Mix(0.55, 1.05, Motion.Out((pop - 4 / 13.0) * 13 / 5)) : Motion.Mix(1.05, 1, Motion.Out((pop - 9 / 13.0) * 13 / 4)), a = pop < 4 / 13.0 ? 0 : pop < 9 / 13.0 ? (pop - 4 / 13.0) * 13 / 5 * 0.8 : 0.8 + (pop - 9 / 13.0) * 13 / 4 * 0.2;
+                DrawImage(c, t, r, null); using (c.PushOpacity(a)) using (Zoom_(c, r.Center, k)) DrawImage(c, t, r, bmp);
+            }
+            else DrawImage(c, t, r, bmp);
+            DrawMarks(c, t, r);
+        }
+        if (_rename?.Tag != t) T.Draw(c, t.Title, 13, FontWeight.Medium, C.B(0xF4F4F4), TitleRect(cell), TextAlignment.Center);
+        if (t.Subtitle is not null) T.Draw(c, t.Subtitle, 11, FontWeight.Medium, C.B(0xA8A8A8), new Rect(cell.X - 10, cell.Y + BoxH * _zoom + 31, cell.Width + 20, 16), TextAlignment.Center);
+        if (t.Rating is { } rate)
+        {
+            var hover = ReferenceEquals(_ratingKey, t.Key) ? _ratingHover : null; var s = StarRect(cell);
+            if (sel || rate > 0 || hover is not null) Img.Get("grid_rating").Tint(c, s, C.B(0xD6D6D6), new Rect(0, (hover ?? rate) * 11, 55, 11));
+        }
+    }
+    void DrawImage(DrawingContext c, Tile t, Rect r, Avalonia.Media.Imaging.Bitmap? bmp)
+    {
         c.DrawRectangle(Dk.B(0x1A1A1A), null, new RoundedRect(r), Shadow);
         if (bmp is not null) { c.DrawImage(bmp, new Rect(bmp.Size), r); c.FillRectangle(Dk.B(0xFFFFFF, 0.22), new Rect(r.X, r.Y, r.Width, 1)); }
-        else
+        else if (!Thumbs.Pending(t.Image) && (t.Image is null || Thumbs.Get(t.Image) is null)) // kapak yüklenirken renkli desen parlamasın
         {
             var art = Img.Get("missing_artwork"); using (c.PushClip(r)) for (var y = Math.Floor(r.Y / 4) * 4; y < r.Bottom; y += 4) /* ortak faz: çizgiler her satırda aynı görünür */ art.Draw(c, new Rect(r.X, y, r.Width, 4));
         }
+    }
+    void DrawMarks(DrawingContext c, Tile t, Rect r)
+    {
         if (t.Missing)
         {
             c.FillRectangle(C.B(0xFD0000, 0.4), r); var s = r.Width * 0.45; var p = r.Center;
@@ -141,13 +218,6 @@ public sealed class TileGrid : Surface
         {
             c.FillRectangle(C.B(0, 0.7), r); var sp = Img.Get("spinner"); var p = r.Center; var d = Math.Min(46, r.Width * 0.45) / 2;
             using (c.PushTransform(Matrix.CreateRotation(_spinStep % 12 * Math.PI / 6) * Matrix.CreateTranslation(p.X, p.Y))) sp.Draw(c, new Rect(-d, -d, d * 2, d * 2));
-        }
-        if (_rename?.Tag != t) T.Draw(c, t.Title, 13, FontWeight.Medium, C.B(0xF4F4F4), TitleRect(cell), TextAlignment.Center);
-        if (t.Subtitle is not null) T.Draw(c, t.Subtitle, 11, FontWeight.Medium, C.B(0xA8A8A8), new Rect(cell.X - 10, cell.Y + BoxH * _zoom + 31, cell.Width + 20, 16), TextAlignment.Center);
-        if (t.Rating is { } rate)
-        {
-            var hover = ReferenceEquals(_ratingKey, t.Key) ? _ratingHover : null; var s = StarRect(cell);
-            if (sel || rate > 0 || hover is not null) Img.Get("grid_rating").Tint(c, s, C.B(0xD6D6D6), new Rect(0, (hover ?? rate) * 11, 55, 11));
         }
     }
 
@@ -199,10 +269,11 @@ public sealed class TileGrid : Surface
         }
         var t = _flat[i]; var cell = CellOf(i);
         if (t.Rating is not null && StarRect(cell).Inflate(new Thickness(4, 2)).Contains(p)) { if (!Selection.Contains(t.Key)) Select(i, false, false); Rate(t, StarAt(cell, p)); return; }
-        if (e.ClickCount == 2) { if (!TitleRect(cell).Contains(p)) Activated?.Invoke(t.Key); else StartRename(t); return; }
+        if (e.ClickCount == 2) { _pressed = null; if (!TitleRect(cell).Contains(p)) Launch(i); else StartRename(t); return; }
         if (add || range || !Selection.Contains(t.Key)) Select(i, add, range); else _anchor = t.Key;
-        _pressed = p; _dragging = false;
+        _pressed = p; _dragging = false; InvalidateVisual();
     }
+    protected override void OnPointerExited(PointerEventArgs e) { if (_hot is not null) { _hot = null; InvalidateVisual(); } }
     static int StarAt(Rect cell, Point p) => Math.Clamp((int)Math.Ceiling((p.X - (cell.Center.X - 27.5)) / 11), 0, 5);
     void Rate(Tile t, int n) { if (n == t.Rating && n == 1) n = 0; t.Rating = n; _ratingKey = null; Rated?.Invoke(t.Key, n); InvalidateVisual(); }
 
@@ -218,7 +289,7 @@ public sealed class TileGrid : Surface
             InvalidateVisual(); return;
         }
         if (_pressed is { } q && !_dragging && Math.Abs(p.X - q.X) + Math.Abs(p.Y - q.Y) > 6 && BeginDrag is not null && Selection.Count > 0) { _dragging = true; _pressed = null; await BeginDrag(Selected, e); return; }
-        var h = Hit(p); int? hv = null; object? hk = null;
+        var h = Hit(p); int? hv = null; object? hk = null; var hot = h >= 0 ? _flat[h].Key : null; if (!ReferenceEquals(hot, _hot)) { _hot = hot; InvalidateVisual(); }
         if (h >= 0 && _flat[h].Rating is not null && StarRect(CellOf(h)).Contains(p)) { hv = StarAt(CellOf(h), p); hk = _flat[h].Key; }
         if (hv != _ratingHover || hk != _ratingKey) { _ratingHover = hv; _ratingKey = hk; InvalidateVisual(); }
     }
@@ -226,14 +297,14 @@ public sealed class TileGrid : Surface
     {
         if (_band is not null) { _band = null; InvalidateVisual(); SelectionChanged?.Invoke(); }
         else if (_pressed is { } p && !_dragging && !e.Cmd() && (e.KeyModifiers & KeyModifiers.Shift) == 0 && Selection.Count > 1 && Hit(p) is var i and >= 0) Select(i, false, false);
-        _pressed = null;
+        _pressed = null; InvalidateVisual();
     }
 
     // ---- Klavye ----
     void Reveal(int i)
     {
         if (i < 0) return; var r = CellOf(i); var y = _host.Offset.Y;
-        if (r.Y - 20 < y) y = r.Y - 20; else if (r.Bottom > y + _host.Viewport.Height) y = r.Bottom + 6 - _host.Viewport.Height; _host.Offset = new Vector(0, Math.Max(0, y));
+        if (r.Y - 20 < y) y = r.Y - 20; else if (r.Bottom > y + _host.Viewport.Height) y = r.Bottom + 6 - _host.Viewport.Height; if (_lastDraw == 0 || TopLevel.GetTopLevel(this) is null) _host.Offset = new Vector(0, Math.Max(0, y)); else Motion.ScrollTo(_host, y);
     }
     protected override void OnKeyDown(KeyEventArgs e)
     {
@@ -286,6 +357,7 @@ public sealed class TileGrid : Surface
         InvalidateVisual();
     }
 
+    internal void DevHover(object k) { _hot = k; InvalidateVisual(); } internal double DevOffset => _host.Offset.Y;
     internal Point DevCenter(object key) { var i = IndexOf(key); return ImageRect(CellOf(i), _flat[i]).Center; }
     /// <summary>Verilen noktadaki öğe (dosya bırakma için).</summary>
     public object? KeyAt(Point p) => Hit(p) is var i and >= 0 ? _flat[i].Key : null;

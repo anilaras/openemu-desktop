@@ -92,6 +92,8 @@ public static class Thumbs
         return null;
     }
 
+    /// <summary>Resim var ama henüz okunmadı.</summary>
+    public static bool Pending(string? path) => path is not null && Cache.TryGetValue(path, out var e) && e.Loading;
     public static void Forget(string? path) { if (path is not null) Cache.Remove(path); }
 
     static async Task LoadAsync(string path, Entry e)
@@ -245,10 +247,10 @@ public static class M
 /// <summary>macOS tarzı düğme.</summary>
 public sealed class MacButton : Control
 {
-    public string Text; public bool Default; readonly Action _act; bool _down, _over;
+    public string Text; public bool Default; readonly Action _act; bool _down, _over; readonly Ease _press, _hover;
     public MacButton(string text, Action act, bool isDefault = false)
     {
-        Text = text; _act = act; Default = isDefault; Height = 21; MinWidth = 70; Focusable = true; FocusAdorner = null; AutomationProperties.SetName(this, text);
+        _press = new(this, 90); _hover = new(this, 140); Text = text; _act = act; Default = isDefault; Height = 21; MinWidth = 70; Focusable = true; FocusAdorner = null; AutomationProperties.SetName(this, text);
     }
     public void SetText(string s) { Text = s; AutomationProperties.SetName(this, s); InvalidateMeasure(); InvalidateVisual(); }
     public void Press() { if (IsEffectivelyEnabled) _act(); }
@@ -257,14 +259,16 @@ public sealed class MacButton : Control
     {
         var r = new Rect(Bounds.Size).Deflate(0.5);
         using var _ = c.PushOpacity(IsEffectivelyEnabled ? 1 : 0.45);
-        c.DrawRectangle(Default ? _down ? Dk.B(0x2F6FD0) : Dk.V(0x4A90F0, 0x2A6FE0) : _down ? C.ControlDown : C.Control, null, new RoundedRect(r, 5), BoxShadows.Parse("0 1 1 0 #50000000"));
+        c.DrawRectangle(Default ? Dk.V(0x4A90F0, 0x2A6FE0) : C.Control, null, new RoundedRect(r, 5), BoxShadows.Parse("0 1 1 0 #50000000"));
+        if (_hover.V > 0) using (c.PushOpacity(_hover.V)) c.DrawRectangle(Dk.B(0xFFFFFF, 0.07), null, r, 5, 5); if (_press.V > 0) using (c.PushOpacity(_press.V)) c.DrawRectangle(Default ? Dk.B(0x2458AC) : C.ControlDown, null, r, 5, 5);
         if (Look.Light && !Default) c.DrawRectangle(null, new Pen(C.Edge, 0.8), r, 5, 5); else c.DrawLine(new Pen(Dk.B(0xFFFFFF, 0.14)), new Point(5, 1), new Point(Bounds.Width - 5, 1));
         if (IsFocused && !Default) c.DrawRectangle(null, new Pen(C.B(0x5293EC, 0.7), 2), r, 5, 5);
         T.Draw(c, Text, 13, FontWeight.Normal, Default ? Dk.White : C.White, new Rect(Bounds.Size), TextAlignment.Center);
     }
-    protected override void OnPointerPressed(PointerPressedEventArgs e) { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _down = _over = true; InvalidateVisual(); e.Handled = true; } }
-    protected override void OnPointerMoved(PointerEventArgs e) { if (_down) _over = new Rect(Bounds.Size).Contains(e.GetPosition(this)); }
-    protected override void OnPointerReleased(PointerReleasedEventArgs e) { if (!_down) return; _down = false; InvalidateVisual(); e.Handled = true; if (_over) Press(); }
+    protected override void OnPointerPressed(PointerPressedEventArgs e) { if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _down = _over = true; _press.To(1); e.Handled = true; } }
+    protected override void OnPointerEntered(PointerEventArgs e) => _hover.To(1); protected override void OnPointerExited(PointerEventArgs e) => _hover.To(0);
+    protected override void OnPointerMoved(PointerEventArgs e) { if (_down) { _over = new Rect(Bounds.Size).Contains(e.GetPosition(this)); _press.To(_over); } }
+    protected override void OnPointerReleased(PointerReleasedEventArgs e) { if (!_down) return; _down = false; _press.To(0); e.Handled = true; if (_over) Press(); }
     protected override void OnKeyDown(KeyEventArgs e) { if (e.Key is Key.Space or Key.Enter) { e.Handled = true; Press(); } }
     protected override void OnGotFocus(GotFocusEventArgs e) => InvalidateVisual();
     protected override void OnLostFocus(Avalonia.Interactivity.RoutedEventArgs e) => InvalidateVisual();
@@ -274,9 +278,9 @@ public sealed class MacButton : Control
 /// <summary>macOS tarzı onay kutusu.</summary>
 public sealed class MacCheck : Control
 {
-    readonly string _text; readonly Action<bool>? _changed; bool _on;
-    public bool On { get => _on; set { _on = value; InvalidateVisual(); } }
-    public MacCheck(string text, bool on, Action<bool>? changed) { _text = text; _on = on; _changed = changed; Focusable = true; FocusAdorner = null; AutomationProperties.SetName(this, text); }
+    readonly string _text; readonly Action<bool>? _changed; bool _on; readonly Ease _k;
+    public bool On { get => _on; set { _on = value; _k.To(value); } }
+    public MacCheck(string text, bool on, Action<bool>? changed) { _k = new(this, 140, on ? 1 : 0); _text = text; _on = on; _changed = changed; Focusable = true; FocusAdorner = null; AutomationProperties.SetName(this, text); }
     // Uzun çeviriler (ör. Türkçe) kesilmek yerine iki satıra bölünür.
     FormattedText Label(double w) => T.Make(_text, 13, FontWeight.Normal, C.Text, w - 22, TextAlignment.Left, 2);
     protected override Size MeasureOverride(Size a)
@@ -288,9 +292,9 @@ public sealed class MacCheck : Control
         using var _ = c.PushOpacity(IsEffectivelyEnabled ? 1 : 0.45);
         c.FillRectangle(C.Clear, new Rect(Bounds.Size));
         var r = new Rect(0.5, 2, 14, 14);
-        c.DrawRectangle(_on ? Dk.V(0x4A90F0, 0x2A6FE0) : C.Box, new Pen(C.Edge, Look.Light ? 0.9 : 0.5), r, 3.5, 3.5);
+        var k = _k.V; c.DrawRectangle(C.Box, new Pen(C.Edge, Look.Light ? 0.9 : 0.5), r, 3.5, 3.5); if (k > 0) using (c.PushOpacity(k)) c.DrawRectangle(Dk.V(0x4A90F0, 0x2A6FE0), new Pen(C.Edge, Look.Light ? 0.9 : 0.5), r, 3.5, 3.5);
         if (IsFocused) c.DrawRectangle(null, new Pen(C.B(0x5293EC, 0.7), 1.5), r.Inflate(1.5), 4.5, 4.5);
-        if (_on) c.DrawGeometry(null, new Pen(Dk.White, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse("M 4,9 L 6.7,12 L 11,5.5"));
+        if (k > 0) using (c.PushOpacity(k)) using (c.PushTransform(Matrix.CreateTranslation(-7.5, -9) * Matrix.CreateScale(0.5 + k * 0.5, 0.5 + k * 0.5) * Matrix.CreateTranslation(7.5, 9))) c.DrawGeometry(null, new Pen(Dk.White, 2, lineCap: PenLineCap.Round, lineJoin: PenLineJoin.Round), Geometry.Parse("M 4,9 L 6.7,12 L 11,5.5"));
         if (_text.Length > 0) c.DrawText(Label(Math.Max(30, Bounds.Width)), new Point(21, 1));
     }
     void Toggle() { On = !_on; _changed?.Invoke(_on); }
@@ -370,8 +374,8 @@ public sealed class Spinner : Control
 /// <summary>İnce ilerleme çubuğu.</summary>
 public sealed class Bar : Control
 {
-    double _v; public double Value { get => _v; set { _v = value; InvalidateVisual(); } }
-    public Bar() { Height = 6; }
+    readonly Ease _e; double _v => _e.V; public double Value { get => _e.Target; set { if (value < _e.Target) _e.Set(value); else _e.To(value); } }
+    public Bar() { _e = new(this, 220); Height = 6; }
     public override void Render(DrawingContext c)
     {
         var r = new Rect(0, 0, Bounds.Width, 6); c.DrawRectangle(C.B(0x1E1E1E), new Pen(C.B(0x141414)), r.Deflate(0.5), 3, 3);

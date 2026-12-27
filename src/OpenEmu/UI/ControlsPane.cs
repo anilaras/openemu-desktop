@@ -126,17 +126,17 @@ public sealed class ControlsPane : Canvas
 
     sealed class KeyList : Control
     {
-        const double Pitch = 33, Title = 25; readonly ControlsPane _p; double _off, _height; readonly List<(ControlRow? Row, string? Head, double Y)> _rows = new(); readonly List<(double Y, double End, string T)> _heads = new(); double? _grab; bool _over;
-        public KeyList(ControlsPane p) { _p = p; ClipToBounds = true; }
+        const double Pitch = 33, Title = 25; readonly ControlsPane _p; readonly Ease _o; double _off => Math.Round(_o.V); double _height; readonly List<(ControlRow? Row, string? Head, double Y)> _rows = new(); readonly List<(double Y, double End, string T)> _heads = new(); double? _grab; bool _over;
+        public KeyList(ControlsPane p) { _o = new(this, 220); _p = p; ClipToBounds = true; }
         public void Set(GameSystem s)
         {
-            _rows.Clear(); _heads.Clear(); _off = 0; double y = 0;
+            _rows.Clear(); _heads.Clear(); _o.Set(0); double y = 0;
             foreach (var sec in s.Controls) { var y0 = y; y += Title + 16; foreach (var r in sec.Groups.SelectMany(g => g)) { _rows.Add((r, null, y)); y += Pitch; } y += 7; _heads.Add((y0, y, L.T(sec.Title, "ControlLabels"))); }
             _height = y; InvalidateVisual();
         }
         double MaxOff => Math.Max(0, _height - Bounds.Height);
-        void Scroll(double o) { _off = Math.Round(Math.Clamp(o, 0, MaxOff)); InvalidateVisual(); }
-        public void Reveal(string? k) { if (k is not null && _rows.FirstOrDefault(r => r.Row!.Key == k) is { Row: not null } hit) { var h = Bounds.Height > 0 ? Bounds.Height : 271; if (hit.Y - 30 < _off || hit.Y + 30 > _off + h) { _off = Math.Round(Math.Clamp(hit.Y - h / 2, 0, Math.Max(0, _height - h))); } } InvalidateVisual(); }
+        void Scroll(double o, bool glide = false) { o = Math.Clamp(o, 0, MaxOff); if (glide) _o.To(o); else _o.Set(o); }
+        public void Reveal(string? k) { if (k is not null && _rows.FirstOrDefault(r => r.Row!.Key == k) is { Row: not null } hit) { var h = Bounds.Height > 0 ? Bounds.Height : 271; if (hit.Y - 30 < _off || hit.Y + 30 > _off + h) _o.To(Math.Clamp(hit.Y - h / 2, 0, Math.Max(0, _height - h))); } InvalidateVisual(); }
         public void Next() { var keys = _rows.Where(r => r.Row!.Key is not null).Select(r => r.Row!.Key!).ToList(); var i = keys.IndexOf(_p._key!); _p.Select(i + 1 < keys.Count ? keys[i + 1] : Settings.RollOver ? keys[0] : _p._key); }
         Rect Field(double y) => new(Bounds.Width - 132, y - _off, 116, 24);
         public override void Render(DrawingContext c)
@@ -160,7 +160,7 @@ public sealed class ControlsPane : Canvas
         Rect Knob { get { var h = Math.Max(35, Bounds.Height * Bounds.Height / _height); return new Rect(Bounds.Width - 13, 2 + (Bounds.Height - 4 - h) * (MaxOff == 0 ? 0 : _off / MaxOff), 13, h); } }
         protected override void OnPointerEntered(PointerEventArgs e) { _over = true; InvalidateVisual(); }
         protected override void OnPointerExited(PointerEventArgs e) { _over = false; InvalidateVisual(); }
-        protected override void OnPointerWheelChanged(PointerWheelEventArgs e) { Scroll(_off - e.Delta.Y * 40); e.Handled = true; }
+        protected override void OnPointerWheelChanged(PointerWheelEventArgs e) { Scroll(_o.Target - e.Delta.Y * 50, Math.Abs(e.Delta.Y) >= 1); e.Handled = true; }
         protected override void OnPointerPressed(PointerPressedEventArgs e)
         {
             var p = e.GetPosition(this); if (MaxOff > 0 && Knob.Contains(p)) { _grab = p.Y - Knob.Y; e.Handled = true; return; }

@@ -21,7 +21,7 @@ static class Dev
         catch (Exception e) { Log.Write($"TEST HATA: {e}"); Environment.Exit(3); }
     }
 
-    static int? _pid;
+    static int? _pid; static Action? _fpsEnd;
     static object? Setup => Avalonia.VisualTree.VisualExtensions.GetVisualDescendants(App.MainWin!).OfType<SetupAssistant>().FirstOrDefault();
     static async Task Step(string line)
     {
@@ -84,6 +84,13 @@ static class Dev
             case "about": new AboutWindow().Show(); break; case "toolbar": if (A(1) == "") App.CustomizeToolbar(); else ToolbarItems.Current = A(1) == "default" ? null : A(1).Split(',').ToArray(); break; case "coversearch": Covers.Search(Library.Games.First(g => g.Name == Rest(1))); break; case "paste": w.PasteCover(); break; case "restart": _ = App.OfferRestart(w); break; case "share": Log.Write($"TEST paylaş={await WinShare.Show(w.TryGetPlatformHandle()?.Handle ?? 0, Rest(1), "Deneme")}"); break; case "winpos": { var wc = w.PointToScreen(new Point(w.Bounds.Width * 0.6, w.Bounds.Height * 0.8)); Log.Write($"TEST pencere {wc.X} {wc.Y}"); break; } case "tileat": { var tp = w.Library_.DevTile(Library.Games.First(g => g.Name == Rest(1))); Log.Write($"TEST kapak yeri {tp.X} {tp.Y}"); break; } case "covers": Log.Write("TEST kapaklar: " + string.Join(", ", Library.Games.Select(g => $"{g.Name}={(g.BoxPath is { } bp ? $"{Path.GetExtension(bp)}:{new FileInfo(bp).Length}" : "yok")}"))); break; case "wiimote": Log.Write($"TEST bluetooth={OpenEmu.Input.Wiimote.BluetoothOn()}"); break;
             case "filter": Settings.Shader = Rest(1); break;
             case "strings": Log.Write($"TEST dil {L.Lang}: " + string.Join(" | ", new[] { "Show in Finder", "Reinstall", "Download", "Insert Cart/Disk/Tape…", "Done", "Name", "Search on Google", "Unreadable", "About Thanks", "Adaptive Sync", "Library Not Found", "Later", "Up To Date Info" }.Select(k => L.F(k, "X").Replace("\n", "⏎")))); break;
+            case "hover": w.Library_.DevGrid.DevHover(Library.Games.First(g => g.Name == Rest(1))); break;
+            case "motion": // motion <kare sayısı> <önek>: art arda ekran görüntüsü
+                for (var mi = 0; mi < int.Parse(A(1)); mi++) { Shot($"{A(2)}{mi:00}.png", ""); await Task.Delay(12); } break;
+            case "fps": { var n = 0; var on = true; var gaps = new List<double>(); var fw = System.Diagnostics.Stopwatch.StartNew(); var lastT = 0.0; void F(TimeSpan _) { if (!on) return; var tn = fw.Elapsed.TotalMilliseconds; if (n++ > 0) gaps.Add(tn - lastT); lastT = tn; w.RequestAnimationFrame(F); } w.RequestAnimationFrame(F); _fpsEnd = () => { on = false; gaps.Sort(); Log.Write($"TEST akıcılık: {gaps.Count} kare, ortalama {gaps.Average():0.0} ms, %95 {gaps[(int)(gaps.Count * 0.95)]:0.0} ms, en uzun {gaps[^1]:0.0} ms"); }; break; }
+            case "fpsend": _fpsEnd?.Invoke(); _fpsEnd = null; break;
+            case "wheel": { var wv = w.Library_.DevGrid; for (var wi = 0; wi < int.Parse(A(2)); wi++) { wv.RaiseEvent(new Avalonia.Input.PointerWheelEventArgs(wv, new Avalonia.Input.Pointer(9, Avalonia.Input.PointerType.Mouse, true), w, new Point(500, 300), 0, new Avalonia.Input.PointerPointProperties(), Avalonia.Input.KeyModifiers.None, new Vector(0, double.Parse(A(1), CultureInfo.InvariantCulture))) { RoutedEvent = Avalonia.Input.InputElement.PointerWheelChangedEvent }); await Task.Delay(60); } break; }
+            case "offset": Log.Write($"TEST kaydırma={w.Library_.DevGrid.DevOffset:0.0}"); break;
             case "filters": { var ft = System.Diagnostics.Stopwatch.StartNew(); Log.Write($"TEST filtreler ({Filters.Names.Length}): " + string.Join(", ", Filters.Names.Select(n => n + (Filters.Available(n) ? "" : "=HATA"))) + $" {ft.ElapsedMilliseconds} ms"); break; }
             case "filterset": // filterset <klasör>: her filtreyle birer görüntü
                 foreach (var fn in Filters.Names) { Settings.Shader = fn; await Task.Delay(250); if (await Games.CurrentView!.Screen.Capture() is { } fp) File.WriteAllBytes(Path.Combine(Rest(1), fn + ".png"), fp); else Log.Write($"TEST {fn}: yakalanamadı"); }

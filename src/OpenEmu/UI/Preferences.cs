@@ -15,7 +15,7 @@ public enum PrefTab { Library, Gameplay, Controls, Appearance, Cores, Bios, Secr
 
 public sealed class PreferencesWindow : AppWindow
 {
-    static readonly (string Key, string Icon, double W, double H)[] AllTabs = { ("Library", "library_tab_icon", 620, 400), ("Gameplay", "gameplay_tab_icon", 540, 272), ("Controls", "controls_tab_icon", 755, 450), ("Appearance", "", 540, 262), ("Cores", "cores_tab_icon", 500, 450), ("System Files", "bios_tab_icon", 500, 450), ("Advanced", "debug_tab_icon", 560, 500) };
+    static readonly (string Key, string Icon, double W, double H)[] AllTabs = { ("Library", "library_tab_icon", 620, 400), ("Gameplay", "gameplay_tab_icon", 540, 272), ("Controls", "controls_tab_icon", 755, 450), ("Appearance", "", 540, 292), ("Cores", "cores_tab_icon", 500, 450), ("System Files", "bios_tab_icon", 500, 450), ("Advanced", "debug_tab_icon", 560, 500) };
     /// <summary>macOS'ta Konami koduyla açılan gizli "Secrets" sayfası burada her zaman görünen "Gelişmiş" sayfasıdır; kod (↑↑↓↓←→←→BA) yine çalışır.</summary>
     static (string Key, string Icon, double W, double H)[] Tabs => AllTabs;
     static double[] TabWidths => Tabs.Select(t => Math.Max(50, Math.Ceiling(T.Width(L.T(t.Key), 11, FontWeight.Medium)) + 13)).ToArray();
@@ -37,13 +37,20 @@ public sealed class PreferencesWindow : AppWindow
     internal void DevSelect(string k) => _controls?.Select(k);
     public void Show(PrefTab tab, GameSystem? sys = null)
     {
-        if ((int)tab >= Tabs.Length) tab = PrefTab.Library; _tab = tab; Settings.Set("lastPreferencesTab", tab); var (key, _, w, h) = Tabs[(int)tab]; var old = Width; w = Math.Max(w, TabWidths.Sum() + 2 * Tabs.Length + 24); Width = w; Height = h + Head; SeeThrough(tab == PrefTab.Controls && Look.Controls == Look.Vibrant); if (IsVisible) Position = new PixelPoint(Position.X + (int)((old - w) / 2 * RenderScaling), Position.Y); Title = L.T(key); _controls = null;
-        _body.Children.Clear(); _body.Children.Add(tab switch { PrefTab.Library => Panes.LibraryPane(this), PrefTab.Gameplay => Panes.GameplayPane(), PrefTab.Controls => _controls = new ControlsPane(sys), PrefTab.Appearance => Panes.AppearancePane(this), PrefTab.Cores => Panes.CoresPane(this), PrefTab.Bios => Panes.BiosPane(this), _ => Panes.SecretsPane(this) }); _head.InvalidateVisual();
+        if ((int)tab >= Tabs.Length) tab = PrefTab.Library; var dir = Math.Sign((int)tab - (int)_tab); _tab = tab; Settings.Set("lastPreferencesTab", tab); var (key, _, w, h) = Tabs[(int)tab]; w = Math.Max(w, TabWidths.Sum() + 2 * Tabs.Length + 24); SeeThrough(tab == PrefTab.Controls && Look.Controls == Look.Vibrant); Title = L.T(key); _controls = null;
+        Control page = tab switch { PrefTab.Library => Panes.LibraryPane(this), PrefTab.Gameplay => Panes.GameplayPane(), PrefTab.Controls => _controls = new ControlsPane(sys), PrefTab.Appearance => Panes.AppearancePane(this), PrefTab.Cores => Panes.CoresPane(this), PrefTab.Bios => Panes.BiosPane(this), _ => Panes.SecretsPane(this) }; _head.Pick((int)tab, IsVisible);
+        // Pencere yeni sayfanın boyuna akar (updateWindowFrame(animated:)); sol üst köşesi yerinde kalır. Sayfa bu sırada son ölçüsünde durur ki yazılar kaymasın.
+        _size?.Stop(); double w0 = Width, h0 = Height; if (!IsVisible || !Motion.On) { Width = w; Height = h + Head; Motion.Swap(_body, page); return; }
+        page.Width = w; page.Height = h; page.HorizontalAlignment = HorizontalAlignment.Left; page.VerticalAlignment = VerticalAlignment.Top; Motion.Swap(_body, page, dir * 18, 230);
+        _size = Motion.Play(this, 230, t => { Width = Math.Round(Motion.Mix(w0, w, t)); Height = Math.Round(Motion.Mix(h0, h + Head, t)); }, () => { if (page is ControlsPane) return; page.Width = page.Height = double.NaN; page.HorizontalAlignment = HorizontalAlignment.Stretch; page.VerticalAlignment = VerticalAlignment.Stretch; }, Motion.InOut);
     }
+    Motion.Run? _size;
 
     sealed class Header : Surface
     {
-        readonly PreferencesWindow _w; public Header(PreferencesWindow w) { _w = w; Background = C.V(0x3A3A3A, 0x353535); Children.Add(new TrafficLights(w, true, false).At(5, 4)); }
+        // Seçili sayfanın zemini yeni simgeye kayar.
+        readonly Ease _pos; public void Pick(int i, bool glide) { if (glide) _pos.To(i); else _pos.Set(i); InvalidateVisual(); }
+        readonly PreferencesWindow _w; public Header(PreferencesWindow w) { _w = w; _pos = new(this, 200); Background = C.V(0x3A3A3A, 0x353535); Children.Add(new TrafficLights(w, true, false).At(5, 4)); }
         IEnumerable<(Rect R, string Text, string Icon)> Items()
         {
             var ws = TabWidths; var x = Math.Round((Bounds.Width - ws.Sum() - 2 * (ws.Length - 1)) / 2); for (var i = 0; i < Tabs.Length; i++) { yield return (new Rect(x, 28, ws[i], 45), L.T(Tabs[i].Key), Tabs[i].Icon); x += ws[i] + 2; }
@@ -51,7 +58,8 @@ public sealed class PreferencesWindow : AppWindow
         public override void Render(DrawingContext c)
         {
             base.Render(c); T.Draw(c, _w.Title ?? "", 13, FontWeight.Bold, C.B(0xD8D8D8), new Rect(70, 4, Bounds.Width - 140, 20), TextAlignment.Center); var i = 0;
-            foreach (var (r, t, icon) in Items()) { var on = i++ == (int)_w._tab; if (on) c.DrawRectangle(C.B(0x474747), null, r, 5, 5); if (icon.Length > 0) Img.Get(icon).Draw(c, new Rect(r.Center.X - 14, r.Y + 2, 28, 28)); else Halves(c, new Point(r.Center.X, r.Y + 15)); T.Draw(c, t, 11, FontWeight.Medium, on ? C.B(0x3FA2FF) : C.B(0xB9B9B9), new Rect(r.X, r.Y + 27, r.Width, 14), TextAlignment.Center); }
+            var all = Items().ToList(); var at = Math.Clamp(_pos.V, 0, all.Count - 1); Rect a = all[(int)at].R, b = all[Math.Min(all.Count - 1, (int)at + 1)].R; var f = at - (int)at; c.DrawRectangle(C.B(0x474747), null, new Rect(Motion.Mix(a.X, b.X, f), a.Y, Motion.Mix(a.Width, b.Width, f), a.Height), 5, 5);
+            foreach (var (r, t, icon) in all) { var on = i++ == (int)_w._tab; if (icon.Length > 0) Img.Get(icon).Draw(c, new Rect(r.Center.X - 14, r.Y + 2, 28, 28)); else Halves(c, new Point(r.Center.X, r.Y + 15)); T.Draw(c, t, 11, FontWeight.Medium, on ? C.B(0x3FA2FF) : C.B(0xB9B9B9), new Rect(r.X, r.Y + 27, r.Width, 14), TextAlignment.Center); }
             c.FillRectangle(C.B(0x151515), new Rect(0, Bounds.Height - 1, Bounds.Width, 1));
         }
         /// <summary>Görünüm sayfasının simgesi: yarısı açık, yarısı koyu daire.</summary>
@@ -159,7 +167,8 @@ static class Panes
         Row(g, L.T("Game Control Bar:"), Pop(Look.HudKey, 0, null, ("Vibrant", 0), ("Dark", 1)), 10);
         var hex = Kit.PlainText(12); hex.Text = Settings.Get("gameViewBackgroundColor", "#000000"); hex.MaxLength = 9; var swatch = new Border { Width = 24, Height = 20, BorderBrush = C.B(0x777777), BorderThickness = new(1), CornerRadius = new(3) };
         void Paint() { if (Color.TryParse(hex.Text, out var c)) { swatch.Background = new SolidColorBrush(c); Settings.Set("gameViewBackgroundColor", hex.Text!); } } Paint(); hex.TextChanged += (_, _) => Paint(); Row(g, D("Game View Background color:"), new StackPanel { Orientation = Orientation.Horizontal, Spacing = 6, Children = { swatch, new Border { Child = hex, Width = 84, Height = 20, Background = ListBg, BorderBrush = C.B(0x555555), BorderThickness = new(1), CornerRadius = new(3), Padding = new(5, 0) } } }, 10);
-        Row(g, L.T("Toolbar:"), new MacButton(L.T("Customize Toolbar…"), App.CustomizeToolbar), 14); Row(g, "Touch Bar:", new MacCheck(L.T("Touch Bar Check"), TouchBar.Enabled, v => TouchBar.Enabled = v), 12); return new Panel { Background = Bg, Children = { g } };
+        Row(g, L.T("Toolbar:"), new MacButton(L.T("Customize Toolbar…"), App.CustomizeToolbar), 14); Row(g, "Touch Bar:", new MacCheck(L.T("Touch Bar Check"), TouchBar.Enabled, v => TouchBar.Enabled = v), 12);
+        Row(g, "", new MacCheck(L.T("Animate Interface"), Motion.Enabled, v => Motion.Enabled = v), 10); return new Panel { Background = Bg, Children = { g } };
     }
 
     /// <summary>Gelişmiş ayarlar (PrefDebugController.swift, macOS'ta gizli). Yalnızca bu sürümde karşılığı olan satırlar gösterilir.</summary>

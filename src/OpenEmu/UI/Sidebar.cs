@@ -56,12 +56,12 @@ public sealed class Sidebar : DockPanel
         {
             var id = Settings.Get("lastSidebarSelection", ""); var hit = all.FirstOrDefault(o => IdOf(o) == id) ?? all.FirstOrDefault(); Selected = hit; SelectionChanged?.Invoke();
         }
-        _list.InvalidateMeasure(); _list.InvalidateVisual();
+        _list.Glide(false); _list.InvalidateMeasure(); _list.InvalidateVisual();
     }
     internal void FocusList() => _list.Focus();
     public void UpdateScanner() => _scanner.Refresh();
     static string IdOf(object o) => o switch { GameSystem s => s.Id, Collection c => "c" + c.Id, _ => "" };
-    public void Select(object o) { if (ReferenceEquals(Selected, o)) return; Selected = o; Settings.Set("lastSidebarSelection", IdOf(o)); _list.InvalidateVisual(); SelectionChanged?.Invoke(); }
+    public void Select(object o) { if (ReferenceEquals(Selected, o)) return; Selected = o; _list.Glide(true); Settings.Set("lastSidebarSelection", IdOf(o)); _list.InvalidateVisual(); SelectionChanged?.Invoke(); }
     public void NewCollection(IEnumerable<Game>? games = null)
     {
         // Tek oyundan oluşturulan koleksiyon o oyunun adını alır.
@@ -114,9 +114,11 @@ public sealed class Sidebar : DockPanel
     {
         double W => _s.Bounds.Width > 0 ? _s.Bounds.Width : DefaultW;
         readonly Sidebar _s; public List<Item> Items = new(); object? _drop; int _hoverHead = -1; bool _over; TextBox? _edit; Collection? _editing;
+        readonly Ease _y; /// <summary>Seçim çubuğu yeni satıra kayar; liste yeniden kurulurken doğrudan yerine geçer.</summary>
+        public void Glide(bool on) { if (Items.FirstOrDefault(i => i.Obj is not null && ReferenceEquals(i.Obj, _s.Selected)) is not { } it) return; if (on) _y.To(it.Y); else if (_y.Target != it.Y) _y.Set(it.Y); }
         public List_(Sidebar s)
         {
-            _s = s; Focusable = true; FocusAdorner = null; Background = C.Clear;
+            _y = new(this, 150); _s = s; Focusable = true; FocusAdorner = null; Background = C.Clear;
             AddHandler(DragDrop.DragOverEvent, (_, e) =>
             {
                 var o = Target(e); e.DragEffects = o is null ? DragDropEffects.None : DragDropEffects.Copy; if (_drop != o) { _drop = o; InvalidateVisual(); } e.Handled = true;
@@ -148,6 +150,7 @@ public sealed class Sidebar : DockPanel
         {
             base.Render(c); // zemin: yazı ve simgenin dışına da tıklanabilsin
             var focus = IsFocused || IsKeyboardFocusWithin; var win = (TopLevel.GetTopLevel(this) as Window)?.IsActive ?? true;
+            if (_s.Selected is not null) c.FillRectangle(focus && win ? C.Accent : C.AccentGray, new Rect(0, _y.V, W, RowH));
             for (var n = 0; n < Items.Count; n++)
             {
                 var i = Items[n];
@@ -157,7 +160,7 @@ public sealed class Sidebar : DockPanel
                     if (_over && _hoverHead == n) { if (n == 0) T.Draw(c, L.T("Edit", "OEControls"), 11, FontWeight.Medium, C.B(0xC8C8C8), new Rect(100, i.Y, W - 112, i.H), TextAlignment.Right); else { var p = new Pen(C.B(0xC8C8C8), 1.2); c.DrawLine(p, new Point(W - 21, i.Y + 13.5), new Point(W - 11, i.Y + 13.5)); c.DrawLine(p, new Point(W - 16, i.Y + 8.5), new Point(W - 16, i.Y + 18.5)); } }
                     continue;
                 }
-                var sel = ReferenceEquals(i.Obj, _s.Selected); var r = new Rect(0, i.Y, W, i.H); if (sel) c.FillRectangle(focus && win ? C.Accent : C.AccentGray, r);
+                var sel = ReferenceEquals(i.Obj, _s.Selected); var r = new Rect(0, i.Y, W, i.H);
                 if (_drop is not null && ReferenceEquals(_drop, i.Obj)) c.DrawRectangle(C.B(0x3E80DE, 0.35), new Pen(C.Accent, 2), r.Deflate(1), 4, 4);
                 var icon = i.Obj switch { GameSystem s => Img.Load(s.IconPath), Collection { Kind: CollectionKind.Normal } => Img.Get("collection_simple"), _ => Img.Get("collection_smart") };
                 if (icon is not null) { var k = Math.Min(16 / icon.W, 16 / icon.H); c.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = Avalonia.Media.Imaging.BitmapInterpolationMode.HighQuality }).Dispose(); icon.Draw(c, new Rect(23 + (16 - icon.W * k) / 2, i.Y + (i.H - icon.H * k) / 2, icon.W * k, icon.H * k)); }
@@ -178,7 +181,7 @@ public sealed class Sidebar : DockPanel
         protected override void OnKeyDown(KeyEventArgs e)
         {
             if (e.Source is TextBox) return; var sel = Items.Where(i => i.Obj is not null).ToList(); var k = sel.FindIndex(i => ReferenceEquals(i.Obj, _s.Selected));
-            if (e.Key is Key.Down or Key.Up) { k = Math.Clamp(k + (e.Key == Key.Down ? 1 : -1), 0, sel.Count - 1); _s.Select(sel[k].Obj!); var y = _s._scroll.Offset.Y; if (sel[k].Y < y) y = sel[k].Y - 6; else if (sel[k].Y + RowH > y + _s._scroll.Viewport.Height) y = sel[k].Y + RowH - _s._scroll.Viewport.Height; _s._scroll.Offset = new(0, y); e.Handled = true; }
+            if (e.Key is Key.Down or Key.Up) { k = Math.Clamp(k + (e.Key == Key.Down ? 1 : -1), 0, sel.Count - 1); _s.Select(sel[k].Obj!); var y = _s._scroll.Offset.Y; if (sel[k].Y < y) y = sel[k].Y - 6; else if (sel[k].Y + RowH > y + _s._scroll.Viewport.Height) y = sel[k].Y + RowH - _s._scroll.Viewport.Height; Motion.ScrollTo(_s._scroll, y); e.Handled = true; }
             else if (e.Key is Key.F2 or Key.Enter && _s.Selected is Collection { Editable: true } c) { StartRename(c); e.Handled = true; }
             else if (e.Key is Key.Delete or Key.Back && _s.Selected is Collection { Editable: true } d) { _ = _s.Remove(d); e.Handled = true; }
             else if (e.Key is Key.Enter or Key.Right) { _s.EnterPressed?.Invoke(); e.Handled = true; }
@@ -199,15 +202,15 @@ public sealed class Sidebar : DockPanel
 /// <summary>Küçük, çizimle tanımlanan düğme.</summary>
 public sealed class IconButton : Control
 {
-    readonly Action<DrawingContext> _draw; readonly Action<Control> _act; bool _over, _down;
-    public IconButton(Action<DrawingContext> draw, string name, Action<Control> act) { _draw = draw; _act = act; AutomationProperties.SetName(this, name); ToolTip.SetTip(this, name); }
-    public override void Render(DrawingContext c) { c.FillRectangle(C.Clear, new Rect(Bounds.Size)); using var _ = c.PushOpacity(_down ? 0.55 : _over ? 1 : 0.85); _draw(c); }
-    protected override void OnPointerEntered(PointerEventArgs e) { _over = true; InvalidateVisual(); }
-    protected override void OnPointerExited(PointerEventArgs e) { _over = false; InvalidateVisual(); }
-    protected override void OnPointerPressed(PointerPressedEventArgs e) { _down = true; e.Handled = true; InvalidateVisual(); }
+    readonly Action<DrawingContext> _draw; readonly Action<Control> _act; bool _over, _down; readonly Ease _a; void Light() => _a.To(_down ? 0.55 : _over ? 1 : 0.85);
+    public IconButton(Action<DrawingContext> draw, string name, Action<Control> act) { _a = new(this, 110, 0.85); _draw = draw; _act = act; AutomationProperties.SetName(this, name); ToolTip.SetTip(this, name); }
+    public override void Render(DrawingContext c) { c.FillRectangle(C.Clear, new Rect(Bounds.Size)); using var _ = c.PushOpacity(_a.V); _draw(c); }
+    protected override void OnPointerEntered(PointerEventArgs e) { _over = true; Light(); }
+    protected override void OnPointerExited(PointerEventArgs e) { _over = false; Light(); }
+    protected override void OnPointerPressed(PointerPressedEventArgs e) { _down = true; e.Handled = true; Light(); }
     /// <summary>Son tıklamadaki değiştirici tuşlar (Alt+tıklama gibi davranışlar için).</summary>
     public static KeyModifiers Modifiers { get; private set; }
-    protected override void OnPointerReleased(PointerReleasedEventArgs e) { Modifiers = e.KeyModifiers; if (_down && new Rect(Bounds.Size).Contains(e.GetPosition(this))) _act(this); _down = false; InvalidateVisual(); }
+    protected override void OnPointerReleased(PointerReleasedEventArgs e) { Modifiers = e.KeyModifiers; if (_down && new Rect(Bounds.Size).Contains(e.GetPosition(this))) _act(this); _down = false; Light(); }
 }
 
 /// <summary>Kenar çubuğunun altındaki "Oyun Tarayıcı" bölümü.</summary>
@@ -236,16 +239,23 @@ public sealed class Scanner : Surface
     DispatcherTimer? _delay;
     void Visible_(bool on)
     {
-        if (on == IsVisible) { _delay?.Stop(); _delay = null; return; } if (_delay is not null) return;
+        if (on == _open) { _delay?.Stop(); _delay = null; return; } if (_delay is not null) return;
         // Kısa işlerde yanıp sönmesin: 1 sn sonra açılır, bitince 0,5 sn sonra kapanır.
-        _delay = new DispatcherTimer { Interval = TimeSpan.FromSeconds(on ? 1 : 0.5) }; _delay.Tick += (_, _) => { _delay?.Stop(); _delay = null; IsVisible = Wanted; }; _delay.Start();
+        _delay = new DispatcherTimer { Interval = TimeSpan.FromSeconds(on ? 1 : 0.5) }; _delay.Tick += (_, _) => { _delay?.Stop(); _delay = null; Open(Wanted); }; _delay.Start();
     }
     public void Refresh() => Update();
+    // Panel alttan açılır, listeyi yukarı iter (layOutSidebarViews(animated:)).
+    bool _open; Motion.Run? _slide;
+    void Open(bool on)
+    {
+        if (_open == on) return; _open = on; _slide?.Stop(); var from = IsVisible ? Height : 0; ClipToBounds = true; Height = from; IsVisible = true;
+        _slide = Motion.Play(App.MainWin ?? (Visual)this, 230, t => Height = Motion.Mix(from, on ? 58 : 0, t), () => IsVisible = on, Motion.InOut);
+    }
     static bool Wanted => Pinned || Importer.Active || Importer.Issues.Count > 0 || GameInfo.DownloadProgress is not null;
     public override void Render(DrawingContext c) { c.FillRectangle(C.B(0x2C2C2C), new Rect(0, 0, Bounds.Width, 1)); c.FillRectangle(C.B(0x505050), new Rect(0, 1, Bounds.Width, 1)); }
     void Update()
     {
-        var db = GameInfo.DownloadProgress; var issues = Importer.Issues.Count; if (issues > 0) IsVisible = true; else Visible_(Wanted);
+        var db = GameInfo.DownloadProgress; var issues = Importer.Issues.Count; if (issues > 0) Open(true); else Visible_(Wanted);
         _pause.IsVisible = db is null || Importer.Active; _fix.IsVisible = issues > 0 && !Importer.Active; _status.IsVisible = !_fix.IsVisible;
         _bar.Value = Importer.Active ? Importer.Done / (double)Math.Max(1, Importer.Total) : db ?? 1;
         _status.Text = Importer.Active ? Importer.Paused ? L.T("Scanner Paused") : Importer.ScanningFolder ? L.T("Scanning Directory") : L.F("Game %ld of %ld", Math.Min(Importer.Done + 1, Importer.Total), Importer.Total) : db is not null ? L.T("Downloading Game DB") : L.T("Done");

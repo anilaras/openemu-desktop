@@ -44,6 +44,7 @@ Wii, Nintendo 3DS, DOS ve Amiga bu sürüme eklenmiştir (orijinal OpenEmu'da yo
 - **Birden çok kol:** her kol, başkası çıkarılsa da oyuncu numarasını korur. Bir kolu başka oyuncuya vermek için Tercihler → Kontroller'de oyuncuyu, sonra
   Girdi menüsünden kolu seç. Kol koparsa ya da pili azalırsa oyun durur ve haber verir.
 - **Birden çok kitaplık:** OpenEmu açılırken Alt'a basılı tutarsan kitaplık seçebilir ya da yenisini oluşturabilirsin. Kitaplığın sürücüsü takılı değilse de aynı soru çıkar.
+- **Hareketler:** sayfalar, kapaklar, menüler ve kaydırma yumuşak ilerler. Tercihler → Görünüm'den kapatılabilir; Windows'ta animasyonlar kapalıysa kendiliğinden kapanır.
 - **3DS:** yalnızca şifresi çözülmüş oyunlar açılır. Dokunmatik ekran faredir.
 - **Wii:** varsayılan kumanda Wii Remote + Nunchuk; oyun menüsünden değiştirilir. Oyun kolu yoksa işaretçi faredir, sol tık A, sağ tık B.
   Linux'ta Dolphin `libusb` ister (çoğu masaüstünde kuruludur; yoksa `sudo apt install libusb-1.0-0`).

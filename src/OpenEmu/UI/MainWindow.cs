@@ -50,7 +50,7 @@ public sealed class MainWindow : AppWindow
     /// <summary>İlk açılıştaki kurulum asistanı.</summary>
     public void ShowSetup()
     {
-        _setup = true; Chrome(false); _title.Text = ""; _content.Children.Clear(); _content.Children.Add(new SetupAssistant(() => { _setup = false; Settings.Set("setupAssistantFinished", true); Chrome(true); ShowTab(0); }));
+        _setup = true; Chrome(false); _title.Text = ""; Motion.Swap(_content, new SetupAssistant(() => { _setup = false; Settings.Set("setupAssistantFinished", true); Chrome(true); ShowTab(0); }));
     }
     Control? BarItem(string id) => id switch { "view" => _mode, "size" => _zoom, "category" => _tabs, "search" => _search, "add" => _add, _ => null };
     void Chrome(bool on)
@@ -81,7 +81,7 @@ public sealed class MainWindow : AppWindow
     public void ShowTab(int i)
     {
         // Sekmeden çıkınca arama sıfırlanır (viewDidDisappear).
-        if (_game is not null || _setup) return; if (_tab != i && !string.IsNullOrEmpty(_search.Box.Text)) _search.Box.Text = ""; _tab = i; Settings.Set("lastTab", i); _content.Children.Clear(); _content.Children.Add(i switch { 1 => _states, 2 => _shots, 3 => _homebrew, _ => Library_ }); if (i == 3) _homebrew.Load(); UpdateBar(); Dispatcher.UIThread.Post(FocusContent, DispatcherPriority.Background);
+        if (_game is not null || _setup) return; if (_tab != i && !string.IsNullOrEmpty(_search.Box.Text)) _search.Box.Text = ""; var dir = Math.Sign(i - _tab); _tab = i; Settings.Set("lastTab", i); Motion.Swap(_content, i switch { 1 => _states, 2 => _shots, 3 => _homebrew, _ => Library_ }, dir * 26); if (i == 3) _homebrew.Load(); UpdateBar(); Dispatcher.UIThread.Post(FocusContent, DispatcherPriority.Background);
     }
     void FocusContent() { switch (_tab) { case 0: Library_.FocusContent(); break; case 1: _states.FocusContent(); break; case 2: _shots.FocusContent(); break; } }
     void QueueRefresh()
@@ -95,7 +95,8 @@ public sealed class MainWindow : AppWindow
     public void FocusSearch() { if (_search.IsEnabled) { _search.Box.Focus(); _search.Box.SelectAll(); } }
     public bool CanSearch => _search.IsEnabled;
     public void SetList(bool list) { ShowTab(0); Library_.ListMode = list; UpdateBar(); }
-    void ChangeZoom(double d) { if (!_zoom.IsEnabled) return; _zoom.Value += d; ApplyZoom(_zoom.Value); Settings.Set("lastGridSize", _zoom.Value); }
+    Motion.Run? _zooming; double _zoomTo;
+    void ChangeZoom(double d) { if (!_zoom.IsEnabled) return; var from = _zoom.Value; _zoomTo = Math.Clamp((_zooming is { Active: true } ? _zoomTo : from) + d, 0.5, 2.5); _zooming?.Stop(); Settings.Set("lastGridSize", _zoomTo); var to = _zoomTo; _zooming = Motion.Play(this, 180, t => { _zoom.Value = Motion.Mix(from, to, t); ApplyZoom(_zoom.Value); }); }
     public IReadOnlyList<object> Selected => _tab switch { 0 => Library_.SelectedGames, 1 => _states.Selected, 2 => _shots.Selected, _ => Array.Empty<object>() };
     /// <summary>Seçili oyunu ya da kayıt durumunu başlatır (Start Game, Ctrl+Enter).</summary>
     public void StartSelected() { if (Selected is [var o]) { if (o is Game g) _ = Games.Play(g); else if (o is SaveState s && Library.Find(s.GameId) is { } sg) _ = Games.Play(sg, s); } }
@@ -127,9 +128,9 @@ public sealed class MainWindow : AppWindow
     // ---- Oyunu ana pencere içinde oynatma (Tercihler > Oynanış > "ayrı pencere" kapalıysa) ----
     public void Embed(GameView v)
     {
-        _game = v; Chrome(false); _title.Text = v.Session.Game.Name; _content.Children.Clear(); _content.Children.Add(v); Dispatcher.UIThread.Post(() => v.Focus(), DispatcherPriority.Background);
+        _game = v; Chrome(false); _title.Text = v.Session.Game.Name; Motion.Swap(_content, v, ms: 280, scale: 0.96); Dispatcher.UIThread.Post(() => v.Focus(), DispatcherPriority.Background);
     }
-    public void Unembed() { if (_game is null) return; _game = null; if (WindowState == WindowState.FullScreen) WindowState = WindowState.Normal; _content.Children.Clear(); Chrome(true); ShowTab(_tab); }
+    public void Unembed() { if (_game is null) return; _game = null; if (WindowState == WindowState.FullScreen) WindowState = WindowState.Normal; _content.Children.Clear(); Chrome(true); ShowTab(_tab); if (_content.Children.LastOrDefault() is { } back) Motion.Appear(back, 260, scale: 1.02); }
     /// <summary>"Reset main window size".</summary>
     public void ResetSize() { foreach (var k in new[] { "mainWidth", "mainHeight", "lastGridSize" }) Settings.Remove(k); WindowState = WindowState.Normal; Width = 830; Height = 577; _zoom.Value = 1; ApplyZoom(1); Library_.ResetSidebar(); _sizeDirty = false; }
     public void SetChrome(bool on) { _bar.IsVisible = on; _touch.IsVisible = on && TouchBar.Enabled; }

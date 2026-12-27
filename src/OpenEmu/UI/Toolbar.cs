@@ -14,11 +14,12 @@ public sealed class Segments : Control
     readonly string[]? _labels; readonly double[] _w; int _sel; int _down = -1; public string[]? Tips;
     protected override void OnPointerMoved(PointerEventArgs e) { if (Tips is not null) ToolTip.SetTip(this, Tips[Hit(e.GetPosition(this).X)]); }
     public event Action<int>? Changed;
-    public int Selected_ { get => _sel; set { if (_sel == value) return; _sel = value; InvalidateVisual(); } }
+    public int Selected_ { get => _sel; set { if (_sel == value) return; _sel = value; _pos.To(value); } }
+    readonly Ease _pos;
 
     public Segments(string[]? labels, double[] widths, double height)
     {
-        _labels = labels; _w = widths; Width = widths.Sum() + widths.Length + 1; Height = height + 1;
+        _pos = new(this, 200); _labels = labels; _w = widths; Width = widths.Sum() + widths.Length + 1; Height = height + 1;
         AutomationProperties.SetName(this, labels is null ? L.T("View Mode") : L.T("Category"));
     }
     int Hit(double x) { var p = 1.0; for (var i = 0; i < _w.Length; i++) { if (x < p + _w[i]) return i; p += _w[i] + 1; } return _w.Length - 1; }
@@ -29,11 +30,14 @@ public sealed class Segments : Control
         c.DrawRectangle(null, new Pen(C.B(0x4A4A4A)), new Rect(0.5, 1.5, Bounds.Width - 1, h - 1), 3.5, 3.5);      // alt ışık çizgisi
         c.DrawRectangle(C.B(0x101010), null, new Rect(0, 0, Bounds.Width, h), 3.5, 3.5);
         using var clip = c.PushClip(new RoundedRect(new Rect(1, 1, Bounds.Width - 2, h - 2), 2.5));
-        var x = 1.0;
+        // Seçili zemin yeni bölmeye kayar; yazılar yalnızca onun altında kalan kısımda mavi olur.
+        Draw(false); if (!en) return; double Left(int i) => 1 + _w.Take(i).Sum() + i; var at = Math.Clamp(_pos.V, 0, _w.Length - 1); int a0 = (int)at, a1 = Math.Min(_w.Length - 1, a0 + 1); var f = at - a0; var pill = new Rect(Motion.Mix(Left(a0), Left(a1), f), 1, Motion.Mix(_w[a0], _w[a1], f), h - 2);
+        using (c.PushClip(pill)) { c.FillRectangle(Selected, pill); Draw(true); }
+        void Draw(bool on) { var x = 1.0;
         for (var i = 0; i < _w.Length; i++)
         {
-            var r = new Rect(x, 1, _w[i], h - 2); var on = i == _sel && en;
-            c.FillRectangle(on ? Selected : i == _down ? C.B(0x1E1E1E) : Normal, r);
+            var r = new Rect(x, 1, _w[i], h - 2);
+            if (!on) c.FillRectangle(on ? Selected : i == _down ? C.B(0x1E1E1E) : Normal, r);
             if (!on) { c.FillRectangle(C.B(0x4F4F4F), new Rect(x, 1, _w[i], 1)); c.FillRectangle(C.B(0xFFFFFF, 0.04), new Rect(x, 1, 1, h - 2)); }
             var fg = !en ? Off : on ? Blue : C.B(0xE8E8E8);
             if (_labels is not null)
@@ -44,14 +48,14 @@ public sealed class Segments : Control
             else if (i == 0) for (var a = 0; a < 3; a++) for (var b = 0; b < 2; b++) c.FillRectangle(fg, new Rect(x + 7 + a * 4.5, r.Center.Y - 4 + b * 4.5, 3.5, 3.5));
             else for (var b = 0; b < 4; b++) c.FillRectangle(fg, new Rect(x + 6, r.Center.Y - 5 + b * 2.7, 14, 1.4));
             x += _w[i] + 1;
-        }
+        } }
     }
     protected override void OnPointerPressed(PointerPressedEventArgs e) { e.Handled = true; if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed) { _down = Hit(e.GetPosition(this).X); InvalidateVisual(); } }
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
         var d = _down; _down = -1; InvalidateVisual();
         if (d < 0 || !new Rect(Bounds.Size).Contains(e.GetPosition(this)) || Hit(e.GetPosition(this).X) != d || d == _sel) return;
-        _sel = d; Changed?.Invoke(d);
+        _sel = d; _pos.To(d); Changed?.Invoke(d);
     }
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs c) { base.OnPropertyChanged(c); if (c.Property == IsEffectivelyEnabledProperty) InvalidateVisual(); }
 }

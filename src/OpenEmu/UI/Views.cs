@@ -53,7 +53,7 @@ public sealed class LibraryView : Grid
         (_grid, _gridHost) = TileGrid.Create(); _grid.Renamed += (o, s) => Rename((Game)o, s); _list.Renamed += Rename; _grid.Activated += o => _ = Games.Play((Game)o); _list.Activated += g => _ = Games.Play(g);
         _grid.Rated += (o, n) => Games.Rate(new[] { (Game)o }, n); _list.Rated += (g, n) => Games.Rate(new[] { g }, n); _grid.Menu = _list.Menu = s => Games.Menu(s.Cast<Game>().ToList(), Side.Selected as Collection, this);
         _grid.DeleteRequested += Delete; _list.DeleteRequested += Delete; _grid.BeginDrag = (s, e) => DragItems.Begin(s, e, this); _list.BeginDrag = _grid.BeginDrag; _list.IsPlaying = g => Games.Current?.Game == g;
-        Side.SelectionChanged += () => { _gridHost.Offset = default; Refresh(); }; Side.EnterPressed += FocusContent; _listMode = Settings.Get("lastLibraryView", 0) == 1; Refresh(); RestoreSelection(); _grid.SelectionChanged += Remember; _list.SelectionChanged += Remember; Side.SelectionChanged += () => { RestoreSelection(); GuideLater(); };
+        Side.SelectionChanged += () => { Motion.StopScroll(_gridHost); _gridHost.Offset = default; Refresh(); }; Side.EnterPressed += FocusContent; _listMode = Settings.Get("lastLibraryView", 0) == 1; Refresh(); RestoreSelection(); _grid.SelectionChanged += Remember; _list.SelectionChanged += Remember; Side.SelectionChanged += () => { RestoreSelection(); GuideLater(); };
 
         // Dosya bırakma: kapak resmi bir oyunun üstüne, diğer her şey içe aktarmaya.
         DragDrop.SetAllowDrop(_area, true);
@@ -71,6 +71,7 @@ public sealed class LibraryView : Grid
         });
     }
     /// <summary>Yalnızca otomatik test: kapağın ekrandaki yeri.</summary>
+    internal TileGrid DevGrid => _grid;
     internal Avalonia.PixelPoint DevTile(Game g) => _grid.PointToScreen(_grid.DevCenter(g));
     void Mark(Game? g) { _grid.DropTarget = _listMode ? null : g; _list.DropTarget = _listMode ? g : null; }
     /// <summary>Üzerine kapak bırakılan oyun: tek bir resim dosyası ya da tarayıcıdan sürüklenen resim.</summary>
@@ -118,22 +119,30 @@ public sealed class LibraryView : Grid
     void Rename(Game g, string s) { g.Name = s; Library.Save(g); Library.NotifyChanged(); }
     void Delete() => _ = Games.Delete((_listMode ? _list.Selected : _grid.Selected).Cast<Game>().ToList(), Side.Selected as Collection);
 
+    object? _shown; bool _fresh = true;
+    /// <summary>İçeriği yerleştirir: başka bir konsola geçince belirir, ızgara/liste değişince birbirine karışır; aynı içerik yenilenirken kıpırdamaz.</summary>
+    void Put(Control c, object? src)
+    {
+        var old = _content.Children.LastOrDefault(); var moved = !ReferenceEquals(_shown, src); _shown = src; if (ReferenceEquals(old, c) && _content.Children.Count == 1) { if (moved && !_fresh) Motion.Appear(c, 180, dy: 10); return; }
+        if (_fresh || !moved && old is BlankSlate && c is BlankSlate) { _content.Children.Clear(); _content.Children.Add(c); _fresh = false; return; } Motion.Swap(_content, c, ms: 180);
+    }
     public void Refresh()
     {
-        var src = Side.Selected; var all = Library.GamesIn(src).ToList(); var hits = _search.Length == 0 ? all : all.Where(g => _search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => g.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase))).ToList(); HasGames = all.Count > 0; _content.Children.Clear();
-        if (all.Count == 0) { _content.Children.Add(BlankSlate.For(src)); }
-        else if (_listMode) { _list.SetItems(hits, src is not GameSystem); _content.Children.Add(_list); }
+        var src = Side.Selected; var all = Library.GamesIn(src).ToList(); var hits = _search.Length == 0 ? all : all.Where(g => _search.Split(' ', StringSplitOptions.RemoveEmptyEntries).All(w => g.Name.Contains(w, StringComparison.CurrentCultureIgnoreCase))).ToList(); HasGames = all.Count > 0; var same = ReferenceEquals(_shown, src) && !_fresh;
+        if (all.Count == 0) Put(BlankSlate.For(src), src);
+        else if (_listMode) { _list.SetItems(hits, src is not GameSystem); Put(_list, src); }
         else
         {
             if (src is not Collection { Kind: CollectionKind.RecentlyAdded }) hits.Sort((a, b) => string.Compare(a.SortName, b.SortName, StringComparison.CurrentCultureIgnoreCase));
-            _grid.SetItems(new[] { new TileGroup(null, null, hits.Select(g => new Tile { Key = g, Title = g.Name, Rating = g.Rating, Image = g.BoxPath, Aspect = g.System?.CoverAspect ?? 1.4, Missing = g.FileMissing, Busy = g.Downloading }).ToList()) }); _content.Children.Add(_gridHost);
+            _grid.SetItems(new[] { new TileGroup(null, null, hits.Select(g => new Tile { Key = g, Title = g.Name, Rating = g.Rating, Image = g.BoxPath, Aspect = g.System?.CoverAspect ?? 1.4, Missing = g.FileMissing, Busy = g.Downloading }).ToList()) }, same); Put(_gridHost, src);
         }
         Refreshed?.Invoke();
     }
 }
 
 /// <summary>Dosya sürüklenirken içerik alanının çevresinde beliren çerçeve (drawDragOverlays).</summary>
-public sealed class DropFrame : Border { public DropFrame() { IsVisible = false; IsHitTestVisible = false; BorderBrush = C.Accent; BorderThickness = new(2); CornerRadius = new(8); Margin = new(2); } }
+public sealed class DropFrame : Border { protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs e) { base.OnPropertyChanged(e); if (e.Property == IsVisibleProperty && IsVisible) Motion.Appear(this, 140, scale: 1.01); }
+    public DropFrame() { IsVisible = false; IsHitTestVisible = false; BorderBrush = C.Accent; BorderThickness = new(2); CornerRadius = new(8); Margin = new(2); } }
 
 /// <summary>Kayıt durumları ve ekran görüntüleri sekmeleri.</summary>
 public sealed class MediaView : Panel
@@ -229,7 +238,7 @@ public sealed class MediaView : Panel
             ? States.GroupBy(s => s.GameId).Select(g => (Game: Library.Find(g.Key)!, Items: g.OrderBy(s => s.Time))).Where(x => x.Game is not null).OrderBy(x => x.Game.SortName, StringComparer.CurrentCultureIgnoreCase)
                 .Select(x => G(x.Game, x.Items.Where(s => Match(x.Game, s.DisplayName)).Select(s => new Tile { Key = s, Title = s.DisplayName, Subtitle = Kit.Date(s.Time, true), Image = s.ShotFile, Aspect = 0.75 })))
             : Library.Shots.GroupBy(s => s.GameId).Select(g => (Game: Library.Find(g.Key)!, Items: g.OrderBy(s => s.Time))).Where(x => x.Game is not null).OrderBy(x => x.Game.SortName, StringComparer.CurrentCultureIgnoreCase)
-                .Select(x => G(x.Game, x.Items.Where(s => Match(x.Game, s.Name)).Select(s => new Tile { Key = s, Title = s.Name, Subtitle = Kit.Date(s.Time, true), Image = s.FullPath, Aspect = 0.75 }))));
+                .Select(x => G(x.Game, x.Items.Where(s => Match(x.Game, s.Name)).Select(s => new Tile { Key = s, Title = s.Name, Subtitle = Kit.Date(s.Time, true), Image = s.FullPath, Aspect = 0.75 }))), _restored);
         Children.Insert(0, _host); if (!_restored) { _restored = true; var ids = Settings.Get(Key_, Array.Empty<long>()); _grid.Restore((_states ? States.Cast<object>() : Library.Shots).Where(o => ids.Contains(Id(o)))); }
     }
     static IEnumerable<SaveState> States => Library.States.Where(s => (Settings.ShowAutoSaves || s.Name != SaveState.AutoName) && (Settings.ShowQuickSaves || !s.IsQuick));
@@ -244,7 +253,7 @@ public sealed class HomebrewView : Panel
     public async void Load()
     {
         if (_loading || _done) return; _loading = true; Children.Clear(); Children.Add(new BlankSlate("", L.T("Fetching Games…"), L.T("Homebrew Games"), T.Block(L.T("Check out some excellent homebrew games."), 12), true));
-        try { var data = await Homebrew.Fetch(); Children.Clear(); Children.Add(Build(data)); _done = true; }
+        try { var data = await Homebrew.Fetch(); Motion.Swap(this, Build(data), ms: 260); _done = true; }
         catch (Exception e) { Children.Clear(); Children.Add(new BlankSlate(Look.Art("blank_slate_warning"), L.T("No Internet Connection"), L.T("Homebrew Games"), T.Block(e.Message, 12))); }
         finally { _loading = false; }
     }
@@ -283,23 +292,24 @@ public sealed class HomebrewView : Panel
     sealed class Cover : Control
     {
         static readonly Dictionary<string, Bitmap?> Cache = new(); readonly List<string> _urls; int _i; public Action? Act;
-        public Cover(List<string> urls) { _urls = urls; _ = Fetch(0); }
+        readonly Ease _fade, _hover; public Cover(List<string> urls) { _fade = new(this, 260); _hover = new(this, 150); _urls = urls; if (urls.Count > 0 && Cache.GetValueOrDefault(urls[0]) is not null) _fade.Set(1); _ = Fetch(0); }
+        protected override void OnPointerEntered(PointerEventArgs e) => _hover.To(1);
         async Task Fetch(int i)
         {
             if (i >= _urls.Count || Cache.ContainsKey(_urls[i])) { InvalidateVisual(); return; } var u = _urls[i]; Cache[u] = null;
             try { var b = await Net.Http.GetByteArrayAsync(u); Cache[u] = await Task.Run(() => new Bitmap(new MemoryStream(b))); } catch (Exception e) { Log.Write($"homebrew görseli: {e.Message}"); }
-            InvalidateVisual();
+            if (i == _i) { _fade.Set(0); _fade.To(1); } InvalidateVisual();
         }
         Rect Dot(int i) => new(Bounds.Width / 2 - (_urls.Count * 14 - 4) / 2.0 + i * 14, Bounds.Height - 11, 10, 10);
         public override void Render(DrawingContext c)
         {
             c.FillRectangle(C.Clear, new Rect(Bounds.Size)); var area = new Rect(10, 10, Math.Max(1, Bounds.Width - 20), Math.Max(1, Bounds.Height - 30));
-            if (_i < _urls.Count && Cache.GetValueOrDefault(_urls[_i]) is { } b) { var k = Math.Min(area.Width / b.PixelSize.Width, area.Height / b.PixelSize.Height); double w = b.PixelSize.Width * k, h = b.PixelSize.Height * k; var r = new Rect(area.Center.X - w / 2, area.Bottom - h, w, h); c.DrawRectangle(Brushes.Black, null, new RoundedRect(r), BoxShadows.Parse("0 3 3 0 #A0000000")); c.DrawImage(b, new Rect(b.Size), r); }
+            if (_i < _urls.Count && Cache.GetValueOrDefault(_urls[_i]) is { } b) { var k = Math.Min(area.Width / b.PixelSize.Width, area.Height / b.PixelSize.Height); double w = b.PixelSize.Width * k, h = b.PixelSize.Height * k; var r = new Rect(area.Center.X - w / 2, area.Bottom - h, w, h).Inflate(3 * _hover.V); using var o = c.PushOpacity(_fade.V); c.DrawRectangle(Brushes.Black, null, new RoundedRect(r), BoxShadows.Parse("0 3 3 0 #A0000000")); c.DrawImage(b, new Rect(b.Size), r); }
             else c.DrawRectangle(C.B(0xFFFFFF, 0.05), null, area, 3, 3);
             if (_urls.Count > 1) for (var i = 0; i < _urls.Count; i++) c.DrawEllipse(i == _i ? null : C.B(0x6A6A6A), i == _i ? new Pen(C.Accent, 1.5) : null, Dot(i).Deflate(1.5));
         }
         protected override void OnPointerMoved(PointerEventArgs e) { var p = e.GetPosition(this); for (var i = 0; i < _urls.Count; i++) if (Dot(i).Contains(p) && i != _i) { _i = i; _ = Fetch(i); InvalidateVisual(); } Cursor = Cursor.Default; }
-        protected override void OnPointerExited(PointerEventArgs e) { if (_i != 0) { _i = 0; InvalidateVisual(); } }
+        protected override void OnPointerExited(PointerEventArgs e) { _hover.To(0); if (_i != 0) { _i = 0; InvalidateVisual(); } }
         protected override void OnPointerPressed(PointerPressedEventArgs e) { if (e.ClickCount == 2) Act?.Invoke(); }
     }
 }
